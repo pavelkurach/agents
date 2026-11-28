@@ -10,8 +10,8 @@ base per evidence.md § Worktrees, so symbols resolve on both sides.
 
 | Enumerate | Scope |
 |---|---|
-| Purpose | the PR description, the linked issue, commit messages |
-| Changed files | every file, grouped by purpose |
+| Purpose | the PR description, the linked issue, commit messages; each claim the description makes that the diff does not bear out, and each behaviour the diff adds that the description omits (facts with ids, no verdict) |
+| Changed files | every file, grouped by purpose; which carries the most logic change |
 | Contracts | signatures, types, schemas, APIs, config, migrations whose shape changed — base → head |
 | Flows | every flow whose behaviour differs — its entry points, actors, stages, and branches per how-it-works.md § Enumerate, at base and at head |
 | Reach | consumers one hop out from every changed symbol, at head, and whether the PR touches each |
@@ -22,8 +22,11 @@ base per evidence.md § Worktrees, so symbols resolve on both sides.
 
 The overview first, then the walk through the code.
 
-1. **Why** — the problem from its source, quoted, then restated plainly.
-2. **At a glance** — the file map grouped by purpose: added, modified, removed, with line counts.
+1. **Why** — the problem from its source, quoted, then restated plainly; a trailing `Mismatch:` line lists the
+   description-versus-diff facts, omitted when there are none.
+2. **At a glance** — the file map grouped by purpose: added, modified, removed, with line counts. It ends with
+   `Start here:` naming the file or symbol carrying the most logic change and why, and the test that states the
+   intent; the Walkthrough order stays foundations-first.
 3. **Before → after** — per changed flow, the base and head diagrams side by side, or one diagram marked with
    `new`, `changed`, `removed`; behaviour as given / when / then rows, base vs head.
 4. **Contracts** — base → head as code blocks.

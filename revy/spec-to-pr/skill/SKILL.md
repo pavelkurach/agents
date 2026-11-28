@@ -41,7 +41,12 @@ slug, the directory, and the branch and worktree `state.md` records, if any. Its
   comes back as a question;
 - reach **green** per AGENTS.md § Implementation Completion — the spec's verify and tests, plus the suites of
   the packages it touched;
-- commit once on the branch: subject = the spec's goal, body = its acceptance criteria verbatim (revy-review's
+- when the diff exceeds the slice's plan (files outside the slice's `files`, or well over ~1000 changed lines) or
+  mixes a move, rename or reformat with behaviour, stop without committing and return that as a question with the
+  proposed split;
+- commit once on the branch: subject = one imperative sentence saying what the change does, specific enough to
+  stand alone in `git log` (not "Fix bug", "Phase 1"); a blank line; then a body: the problem, why this approach,
+  its known shortcomings, links to the plan and ticket, and the acceptance criteria verbatim (revy-review's
   problem gate reads them as its sources); stage only the files it changed; never push;
 - return the worktree path, the default branch, the commit sha, each test command with its result, and open
   questions.
@@ -55,16 +60,19 @@ worktree it runs revy-review with that target and `fix`; the target is none — 
 with the default branch — except in § Changes; revy-review owns the loop. It writes revy-review's final summary
 verbatim to `<directory>/review-summary.md` and returns that path, every round's `report.md` path, the render path
 of the unconfirmed suspicions' explanation or `none`, and the blocking findings still open when the loop stopped
-at its round cap, or `none`.
+at its round cap, or `none`; the review's verdict line (ready / ready after minor fixes / not ready).
 
-**Done:** the reviewer returned all four.
+**Done:** the reviewer returned all five.
 
 ## 3. Open the PR
 
 Dispatch a fresh PR opener, fast model, with the worktree path, the spec input, `review-summary.md`'s path and the
 open blocking findings. It runs `git push -u origin <slug>` and `gh pr create --draft --base <default branch>
---head <slug>`, titled with the spec's goal; the body is the open blocking findings first, when any, then the
-spec, then the summary verbatim. It returns the URL that `gh pr view` shows as an open draft.
+--head <slug>`, titled by one imperative sentence in the form of the commit subject; the body is the open
+blocking findings first, when any, then the spec, then the summary verbatim. Before `gh pr create` it compares
+the title and body to `git diff <default branch>...HEAD --stat` and the fixer commits' subjects, and writes into
+the body any behaviour the fix rounds added or removed. It returns the URL that `gh pr view` shows as an open
+draft, and the sentence it changed, or `none`.
 
 **Done:** the PR opener returned the draft PR's URL.
 
@@ -72,13 +80,18 @@ spec, then the summary verbatim. It returns the URL that `gh pr view` shows as a
 
 When the invoker asks for changes to the open PR, with their comments:
 1. Dispatch a fresh implementer in the recorded worktree and branch, given the comments and the spec input; it
-   applies them, reaches **green**, commits, and returns as in step 1.
+   applies them, reaches **green**, commits, and returns as in step 1. Per comment: one that asks what code
+   means gets clearer code or a why-comment, not a reply; an unclear one comes back as a question; one that
+   conflicts with the spec or a fact it can show is not applied: it returns the comment, its evidence and the
+   trade-off, and the invoker decides. Reply text, when asked for, states the reasoning and the trade-off, never
+   the reviewer's motive.
 2. Step 2, with target `<branch head before the change>..HEAD`.
-3. A fresh PR opener runs `git push` to the same branch, so the same PR updates, and returns its URL.
+3. A fresh PR opener compares the PR's title and body to the new diff as in step 3, runs `git push` to the same
+   branch, so the same PR updates, and returns its URL.
 
 **Done:** the PR shows the new commits, and the invoker has the Return.
 
 ## Return
 
 To your invoker: the draft PR's URL; the open blocking findings, stated explicitly, or `none`; the
-suspicions' render path, or `none`; every review `report.md` path.
+suspicions' render path, or `none`; every review `report.md` path; the review's verdict line.

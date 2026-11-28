@@ -57,11 +57,13 @@ Per wave, in order:
 1. Dispatch one revy-spec-to-pr agent per slice, all together, each given the plan path and its slice name; each
    works in its own worktree, branched by revy-spec-to-pr from the freshly fetched default branch.
 2. Give the user, per slice, its draft PR URL, its open blocking findings or `none`, the render path of its
-   unconfirmed suspicions' explanation or `none`, and its review report paths. The user marks each PR ready.
+   unconfirmed suspicions' explanation or `none`, its review report paths, and the review's verdict line
+   (ready / ready after minor fixes / not ready). The user marks each PR ready.
 3. Changes the user asks for on a PR go, with their comments, to that slice's revy-spec-to-pr agent, resumed by
    id, else a fresh one on the same slice, per revy-spec-to-pr § Changes; relay its Return as in item 2.
 4. **Gate:** the user has said this wave's PRs are merged, and `gh pr view <url> --json state` shows `MERGED` for
    each. Name any PR that is not merged to the user, and hold the gate. Then dispatch a fast subagent to remove
    the merged slices' worktrees and local branches, both recorded in their `~/.revy-spec-to-pr/<slug>/state.md`.
+   The next wave stacks on unmerged PRs only when the user asks for it.
 
 **Done:** every slice's PR is merged, and the user has the list of PR URLs.

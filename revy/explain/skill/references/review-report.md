@@ -23,8 +23,9 @@ head — per `common/evidence.md` § Worktrees, a PR head per evidence.md § Wor
 
 ## Body
 
-1. **At a glance** — a table: finding, severity, site, what breaks in one clause. The Map marks where each
-   finding sits.
+1. **At a glance** — a `Must act: <n>` line counting the blocking and non-blocking findings, then a table:
+   finding, severity, site, what breaks in one clause, sorted blocking, non-blocking, question, suggestion. The
+   Map marks where each finding sits.
 2. **Per finding**, in report order, each under a heading `### <finding id> — <title>`, so every mention of the
    id links to it:
    - the finding, quoted;
