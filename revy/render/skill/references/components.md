@@ -220,7 +220,7 @@ The body is emitted verbatim. Draw with the kit so the figure follows both theme
 
 ### `tree` — files changed
 ```yaml
-root: revy-review/cli          # optional prefix for every path
+root: revy/review/cli          # optional prefix for every path
 files:                         # required, ≥1
   - path: src/json.rs          # required; directories become group heads
     status: added              # required: added | modified | removed | context

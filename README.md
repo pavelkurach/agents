@@ -2,58 +2,159 @@
 
 Agent tooling I use day to day.
 
-## revy-review
+## revy
 
-[**revy-review**](revy-review) — reviews a change for what it breaks: a problem gate, reviewers that
-trace impact beyond the diff and probe edge cases against base, an investigator for unsettled doubts,
-a verifier, and an editable report. A curated rules base carries the non-obvious knowledge; a small
-Rust CLI validates every step.
+A cohesive software-engineering suite for coding agents: **explain** the problem, **plan** the change,
+**spec-to-pr** each slice into a reviewed pull request, **review** what a change breaks, with **render** turning any
+of the markdown into one polished page. **solve-ticket** drives the whole flow on one ticket. Skills live under
+[`revy/`](revy); each is symlinked into `~/.claude/skills/` under its `revy-<name>` name (run from the repository root).
 
-```
-cargo install --path revy-review/cli
-ln -s $PWD/revy-review/skill ~/.claude/skills/revy-review
-```
+### revy-explain
 
-## revy-plan
+[`revy/explain`](revy/explain) answers how something works, and lays out the full context of a task, a pull request
+to review, every finding in a review report, or a piece of code: picture first, from first principles, for a reader
+with no prior context, every claim backed by evidence. Follow-up questions land in the explanation's FAQ.
 
-[**revy-plan**](revy-plan) — plans a non-trivial change evidence-first, before implementation: full impact
-traced, every requirement clarified, reviewed by lenses picked for what the change touches. Writes a concise
-`plan.md`, a separate `log.md` of how it was built, and hands rendering to a configurable skill.
+- `skill/SKILL.md`: the workflow (frame, explore, draft, verify, render, follow-ups).
+- `skill/references/`: writing and look, evidence, and one shape per mode (`how-it-works`, `task`, `pull-request`, `review-report`, `code`).
 
-```
-ln -s $PWD/revy-plan/skill ~/.claude/skills/revy-plan
-```
+Each explanation lives in `~/.revy-explain/explanations/<slug>/`: `explanation.md`, `log.md` (status, request,
+evidence ledger), `render/` (the rendered page). `revy-plan` reads a matching explanation as the user's baseline.
+Rendering goes to the skill named in `~/.revy-explain/config.toml` (asked for on first run); its writing follows
+revy-render's markdown conventions:
 
-## revy-explain
-
-[**revy-explain**](revy-explain) — explains how something works, a task, a pull request, a review report's findings, or a piece of
-code — picture first, from first principles, for a reader who arrives cold and should leave as the system's owner.
-Every flow is drawn end to end, every claim is backed by evidence, and follow-up questions land in an FAQ.
-Rendering goes to a configurable skill, revy-render by default.
-
-```
-ln -s $PWD/revy-explain/skill ~/.claude/skills/revy-explain
+```toml
+renderer = "revy-render"
 ```
 
-## revy-spec-to-pr
-
-[**revy-spec-to-pr**](revy-spec-to-pr) — turns one PR-sized spec, a revy-plan slice or a spec file, into a pull
-request: a fresh subagent implements it to green, a separate one runs revy-review in `fix` mode on the branch,
-and the PR carries the spec and the review's final summary.
-
 ```
-ln -s $PWD/revy-spec-to-pr/skill ~/.claude/skills/revy-spec-to-pr
+ln -s "$PWD/revy/explain/skill" ~/.claude/skills/revy-explain
 ```
 
-## revy-solve-ticket
+Invoke as `/revy-explain <question | task | PR | report | code>`.
 
-[**revy-solve-ticket**](revy-solve-ticket) — the full revy flow on one ticket: explain, plan, then implement wave
-by wave with revy-spec-to-pr. Subagents do the work; the user keeps full understanding and owns every gate —
-understanding reached, plan approved, wave merged. Checkpointed, so a new session resumes it.
+### revy-plan
+
+[`revy/plan`](revy/plan) plans a non-trivial change evidence-first, before implementation: full impact traced, every
+requirement clarified, reviewed by lenses picked for what the change touches.
+
+- `skill/SKILL.md`: the workflow (capabilities, frame, explore, decide, draft, review, converge, present).
+- `skill/references/`: evidence, design, reviewer lenses, writing and presentation.
+
+Each plan lives in `~/.revy-plan/plans/<slug>/`: `plan.md`, `log.md` (evidence, decisions, review history),
+`presentation.md` (how to render it). Rendering goes to the skill named in `~/.revy-plan/config.toml` (asked for on first run):
+
+```toml
+renderer = "visual-plan"
+```
 
 ```
-ln -s $PWD/revy-solve-ticket/skill ~/.claude/skills/revy-solve-ticket
+ln -s "$PWD/revy/plan/skill" ~/.claude/skills/revy-plan
 ```
+
+### revy-spec-to-pr
+
+[`revy/spec-to-pr`](revy/spec-to-pr) turns one PR-sized spec, a slice of a revy-plan plan
+(`<plan.md> <slice name>`) or a spec file, into a pull request: a fresh subagent implements it to green and commits,
+a second runs revy-review in `fix` mode on the branch, and the draft PR carries the spec and the review's final summary.
+
+Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, branch, commits, review reports, PR URL) and the
+worktree the branch is built in. It returns the PR URL, the explanation of the review's unconfirmed suspicions (or
+`none`), and the review report paths. Needs revy-review (and, for suspicions, revy-explain) installed, plus `gh`.
+
+```
+ln -s "$PWD/revy/spec-to-pr/skill" ~/.claude/skills/revy-spec-to-pr
+```
+
+Invoke as `/revy-spec-to-pr <plan.md> <slice name>` or `/revy-spec-to-pr <spec file>`.
+
+### revy-review
+
+[`revy/review`](revy/review) reviews a change for what it breaks: a problem gate that also sets the review's depth,
+one to four lens reviewers that trace impact beyond the diff and probe edge cases against base, specialists that each
+review one focus, at `full` depth an adversary that attacks the reviewers' `fine` verdicts, parallel investigators for
+unsettled doubts, one verifier, an editable report, a visual explanation of it, and a fix loop for self-review. A
+curated rules base carries the non-obvious knowledge; a small Rust CLI validates every step.
+
+- `skill/`: `SKILL.md` (the coordinator's steps), subagent briefs, `rules/`, `reviewers/` (specialists), `examples/`.
+- `cli/`: the `revy-review` binary the skill runs. Install, commands and tests: [docs/cli.md](revy/review/docs/cli.md).
+- `docs/spec.md`: principles, file formats, what `revy-review check` enforces, and why.
+- `ingest/`: the `revy-rules-ingest` skill, which turns a book, article, postmortem or escaped-bug PR into rules.
+
+```
+cargo install --path revy/review/cli
+ln -s "$PWD/revy/review/skill" ~/.claude/skills/revy-review
+ln -s "$PWD/revy/review/ingest" ~/.claude/skills/revy-rules-ingest
+```
+
+- `/revy-review` reviews the current branch; `/revy-review <PR/MR | commit | A..B>` reviews that target.
+- `/revy-review fix` reviews your branch and fixes the findings on its own; nothing waits for you. Fixes land in the
+  worktree that has the branch checked out; uncommitted tracked work there is first committed as
+  `wip: revy-review snapshot` (undo: `git reset --soft HEAD~1`). Each round re-reviews only the previous round's
+  fixes, at a depth that follows their severity, for at most 5 rounds; one commit per round, never pushed. It ends
+  with one summary per round and what is left open.
+
+Reviews live in `~/.revy/reviews/<repo>/<target>/<base7>..<head7>/`; `report.md` there is the report you edit before
+posting. Every finding names its root cause, the decision that makes it possible, and the sibling sites that share it.
+A finding whose claim rests on runtime behaviour, and outside `fix` every blocking one, comes with a test that fails
+at head wherever its code can run here, committed on a local `revy/<head7>/proofs-<n>` branch; `report.md`'s
+`## Proofs` names them and how to run or drop them. They are never pushed, and in team mode the PR branch is never touched.
+
+**Extending.** Rules (one question a reviewer must answer where the diff matches a condition) and specialists (an
+extra reviewer with its own focus) ship in `skill/rules/` and `skill/reviewers/`. Yours go in `~/.revy-review/`,
+loaded after the built-ins; a specialist file with a built-in's name extends it instead of replacing it:
+
+```
+~/.revy-review/
+├── rules/<topic>/<id>.md     # one rule per file; the folder is its topic, the file name its id
+└── reviewers/<name>.md       # one specialist per file; the file name is its name
+```
+
+A rule, `~/.revy-review/rules/payments/amount-as-float.md`:
+
+```markdown
+# amount-as-float
+langs: python, typescript
+
+When: The diff stores, computes or serializes a money amount.
+Ask: Is the amount an integer of minor units or a decimal type end to end, including JSON and the database column?
+Not when: display-only formatting of an amount that is never stored or summed.
+Report as: `<amount>` is a float, so `<operation>` rounds cents; fix: integer minor units or Decimal end to end.
+```
+
+Formats: `revy/review/skill/rules/README.md` and `revy/review/skill/reviewers/README.md`. To share a company pack,
+keep `~/.revy-review/` in a git repository and clone it there. Your tone for posted comments goes in
+`revy/review/skill/voice.md`.
+
+### revy-render
+
+[`revy/render`](revy/render) renders a markdown plan or document, with an optional `presentation.md`, into one
+polished, self-contained HTML page: highlighted code, linked file paths, colour-coded status, diagrams. It is the
+default renderer of revy-explain. `skill/references/` documents the components and visuals; `skill/render/` is the
+Node package (`npm install --prefix revy/render/skill/render`, then `npm test` there).
+
+```
+ln -s "$PWD/revy/render/skill" ~/.claude/skills/revy-render
+```
+
+### revy-solve-ticket
+
+[`revy/solve-ticket`](revy/solve-ticket) is the full flow on one ticket, with the user keeping full understanding and
+every decision:
+
+1. **Explain**: revy-explain in `task` mode; the user's questions land in its FAQ until they say they understand.
+2. **Plan**: revy-plan with the explanation as baseline; its questions are relayed to the user, later ones land in the plan's FAQ, until the user approves.
+3. **Implement**: wave by wave from the plan's slice graph, one revy-spec-to-pr per slice in parallel; the next wave starts only after the user says the current wave's PRs are merged.
+
+Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer.
+Progress is checkpointed in `~/.revy-solve-ticket/<slug>/state.md`, so a new session resumes it. Needs revy-explain,
+revy-plan, revy-spec-to-pr and revy-review installed, plus `gh`.
+
+```
+ln -s "$PWD/revy/solve-ticket/skill" ~/.claude/skills/revy-solve-ticket
+```
+
+Invoke as `/revy-solve-ticket <ticket | issue URL | description>`.
 
 ## summarize-technical-book
 
