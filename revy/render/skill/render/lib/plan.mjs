@@ -108,12 +108,14 @@ function componentIo(md, ctx, line) {
   };
 }
 
+const isEntryHeading = (t) => t.type === 'heading_open' && t.tag === 'h3' && t.level === 0;
+
 /** A section body split at its level-0 h3s: what precedes the first, then one group per h3 with its title. */
 function splitEntries(body) {
   const lead = [];
   const entries = [];
   body.forEach((t, i) => {
-    if (t.type === 'heading_open' && t.tag === 'h3' && t.level === 0) entries.push({ title: plainText(body[i + 1]).trim(), tokens: [] });
+    if (isEntryHeading(t)) entries.push({ title: plainText(body[i + 1]).trim(), tokens: [] });
     (entries.at(-1)?.tokens ?? lead).push(t);
   });
   return { lead, entries };
@@ -220,8 +222,11 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
   const render = (ts) => md.renderer.render(ts, md.options, env);
   // A collapsed section's ### entries each become a closed disclosure, listed under the section in the navigation.
   const entriesOf = (s) => (look.collapse.includes(s.title) ? splitEntries(s.tokens.slice(3)) : undefined);
+  // Every ### is a link target (a glossary's `[more](#…)`), so its id must not depend on whether its section collapses;
+  // one that defines a document id (`### F3 — …`) keeps that anchor, which the document's bare ids already link to.
   const withEntries = placed.map((s) => {
     const split = entriesOf(s);
+    if (!split) s.tokens.forEach((t, i) => { if (isEntryHeading(t) && !t.attrGet('id')) t.attrSet('id', uniqueId(plainText(s.tokens[i + 1]).trim())); });
     return { ...s, split, entries: split?.entries.map((e) => ({ ...e, id: uniqueId(e.title) })) ?? [] };
   });
   const bodyHtml = (s, body) => (s.split ? render(s.split.lead) + s.entries.map((e) => {

@@ -42,3 +42,23 @@ test('a collapse naming no section warns', async () => {
   const { warnings } = await render(FAQ, { look: { collapse: ['Questions'] } });
   assert.deepEqual(warnings, ['look.collapse names unknown section "Questions" — look file']);
 });
+
+test('a ### heading in an open section carries its slug id', async () => {
+  const { html } = await render(FAQ);
+  assert.ok(html.includes('<h3 id="why-two">Why two?</h3>'));
+});
+
+test('a link to a ### heading in an open section resolves', async () => {
+  const { warnings } = await render(`${FAQ}\n## Glossary\n\n- two: a pair [more](#why-two)\n`);
+  assert.deepEqual(warnings, []);
+});
+
+test('a ### heading named like a section takes the next free id', async () => {
+  const { html } = await render('# T\n\n## Map\n\n### Map\n\nx\n');
+  assert.ok(html.includes('<h3 id="map-2">Map</h3>'));
+});
+
+test('a collapsed entry keeps the id its heading has when open', async () => {
+  const { html } = await render(FAQ, { look: { collapse: ['FAQ'] } });
+  assert.ok(html.includes('<details class="entry" id="and-three"><summary><h3>And three?</h3></summary>'));
+});

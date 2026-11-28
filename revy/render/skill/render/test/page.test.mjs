@@ -241,3 +241,9 @@ test('a term whose definition links elsewhere shows that link, working, in its p
   await page.hover('a.term');
   assert.equal(await page.$eval('#revy-tip', (t) => t.querySelector('a')?.getAttribute('href')), '#what-is-a-circuit-breaker');
 });
+
+test('following a link to a collapsed entry opens it', inChrome, async () => {
+  const page = await open('# T\n\nThe circuit breaker opens.\n\n## FAQ\n\n### What is a circuit breaker?\n\nA counter.\n\n## Glossary\n\n- circuit breaker: rejects calls after failures [more](#what-is-a-circuit-breaker)\n', { look: { collapse: ['FAQ'] } });
+  await page.click('#glossary a[href="#what-is-a-circuit-breaker"]');
+  assert.equal(await page.$eval('#what-is-a-circuit-breaker', (d) => d.open), true);
+});
