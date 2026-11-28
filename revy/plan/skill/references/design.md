@@ -14,7 +14,9 @@ One table row per decision. A decision needs at least two real alternatives; a s
 - `one-way`: wire formats, public ids, schema shape, auth boundaries — anything a consumer encodes against.
   Decide every one-way decision now; sort them first.
 - The bar: types carry the invariants and parse at the boundary; the domain's words are the code's words; each
-  rule lives in one place; reuse an existing seam, type, or module before adding one. A decision that misses the
+  rule lives in one place; reuse an existing seam, type, or module that meets this bar before adding one.
+  Existing code is no precedent: a pattern that misses the bar is replaced in what the change touches, never
+  copied; consistency decides only between options that both meet it. A decision that misses the
   bar says why in its cost cell.
 - Solve the problem in `Problem`, now: generality, options, and extension points no requirement needs are cut; a
   decision that adds one names the requirement that needs it.
