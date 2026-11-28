@@ -34,8 +34,8 @@ principles, the file formats with what `revy-review check` enforces, and why the
   ordering claims, and otherwise the unit records why reading settles it. A reviewer commits a proof only for a
   claim the code alone does not show; the verifier proves disputed findings, and kept blocking ones unless the fix
   loop reproduces them test-first anyway.
-- **An adversary at `full`.** After the lens reviewers, it attacks their riskiest `fine` verdicts and weakest
-  causes: nothing else checks a `fine` again, so a wrong one is a missed bug.
+- **An adversary at `full`.** After the reviewers, lens and specialist, it attacks their riskiest `fine` verdicts
+  and weakest causes: nothing else checks a `fine` again, so a wrong one is a missed bug.
 - **Root cause on every finding.** A finding names the decision that makes its failure possible and every sibling
   site sharing it; the verifier merges by cause and the fixer removes it at every sibling, so a round fixes a class
   of defect rather than one instance.
@@ -66,7 +66,8 @@ principles, the file formats with what `revy-review check` enforces, and why the
   decisions. Start a concern as a rule; promote it to a specialist when it needs its own context.
 
 ## Review directory
-`~/.revy/reviews/<repo dir>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"). New revisions get a new
+`~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"), named by the main
+worktree so every worktree of a repository shares it. New revisions get a new
 directory, so nothing is overwritten or renamed. It holds `state.json`, `rules.txt`, `capabilities.md`,
 `baseline.md`, `fix-suite.md`, `problem.json`, `reviews/<n>.json`, `investigations/<n>.json`, `verified.json`,
 `report.md`, and `scratch/` (worktrees and builds, deleted when the review is done). The helper reads none of
@@ -82,12 +83,14 @@ below is what `check` adds. Every finding, in `reviews/*.json`, an investigation
 `verified.json`, needs a non-blank `cause`.
 
 - **`state.json`** (SKILL.md): `round` ≥ 1 decides gate-item accounting and how `problem.json` is checked. `depth`
-  (`level`, non-blank `why`) is required once any `reviews/*.json` exists; its level sets L (`full` 4, `focused` 2,
+  (`level`, non-blank `why`) is required once any `reviews/*.json` or `investigations/*.json` exists, or
+  `verified.json` outside a gate stop; its level sets L (`full` 4, `focused` 2,
   `light` 1). `specialists` is required once any review exists: exactly one decision per loaded specialist, no
   unknown name, a non-blank reason per skip, no skip of an `always` one. `mode` steers only the skill.
 - **`problem.json`** (`problem.md`): `check` recomputes `blocks` (any core criterion, one with a quote, `not_met`,
-  or none `met`) and rejects a mismatch; `scope_creep` ids are `S<k>`, unique, each with non-empty `sites`. In fix
-  rounds (`round` > 1) it is a copy whose sites point at an older head: schema only.
+  or every criterion `not_met` or `partly`; `unverifiable` never blocks) and rejects a mismatch; `scope_creep` ids
+  are `S<k>`, unique, each with non-empty `sites`. In fix rounds (`round` > 1) it is a copy whose sites point at an
+  older head: schema only.
 - **`reviews/<n>.json`** (`reviewer.md`): `n` is only a file and isolation key, unique across `reviews/` and
   `investigations/`. A file whose `lens` is a dispatched specialist's name is that specialist; every other file is
   a lens reviewer, except `lens: "adversary"`: the adversary's file owes no coverage and does not count toward L,
@@ -126,9 +129,10 @@ item (`<id> <site> — <claim> | open: <open_question>`), and in round 1 `gate i
 review visible.
 
 ## report.md and comments
-- `sync` refuses a review that does not check clean; renders `report.md` from `verified.json` when absent,
-  otherwise reads back the owner's edits; then prints the owner summary: counts by severity, blocking titles,
-  criteria verdicts, unresolved suspicions each with its check, and proof branches.
+- `sync` refuses a review that does not check clean; renders `report.md` from `verified.json` when absent, otherwise
+  reads back the owner's edits; then prints the owner summary: counts by severity, blocking titles, `questions:`
+  (every question finding with its id), criteria verdicts, unresolved suspicions each with its check, and proof
+  branches.
 - One block per kept finding: `### F<k>. <title>`, `- post: yes | no`, `- severity: …`, `- where: site, site`, a
   blank line, the body (why it breaks, then `Cause: …`, then `Fix: …`) up to the next `##`/`###` heading. A proven
   finding's body holds, between why and cause, ``Reproduced by `<test>` — `<cmd>`:``, the test's code fenced (info

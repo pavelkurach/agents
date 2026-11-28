@@ -89,7 +89,9 @@ pub struct Problem {
 }
 
 impl Problem {
-    /// Why the gate blocks, if it does: a core criterion `not_met`, or none `met`.
+    /// Why the gate blocks, if it does: a core criterion `not_met`, or every criterion
+    /// `not_met` or `partly`. An `unverifiable` one never blocks: its evidence lies outside
+    /// the repository, and stopping there would skip the whole review.
     pub fn block_reason(&self) -> Option<String> {
         if let Some(core) = self
             .criteria
@@ -98,11 +100,13 @@ impl Problem {
         {
             return Some(format!("core criterion {} is not_met", core.id));
         }
-        let none_met = !self
-            .criteria
-            .iter()
-            .any(|c| c.verdict == CriterionVerdict::Met);
-        none_met.then(|| "no criterion is met".to_owned())
+        let all_unmet = self.criteria.iter().all(|c| {
+            matches!(
+                c.verdict,
+                CriterionVerdict::NotMet | CriterionVerdict::Partly
+            )
+        });
+        all_unmet.then(|| "every criterion is not_met or partly".to_owned())
     }
 
     pub fn cited_paths(&self) -> impl Iterator<Item = &RepoPath> {
@@ -171,8 +175,9 @@ pub fn check(file: &str, problem: &Problem, round: Round, head: &HeadFiles) -> V
     }
     let reason = problem.block_reason();
     if at_head && reason.is_some() != problem.blocks {
-        let detail =
-            reason.unwrap_or_else(|| "no core criterion is not_met and one is met".to_owned());
+        let detail = reason.unwrap_or_else(|| {
+            "no core criterion is not_met and one is met or unverifiable".to_owned()
+        });
         error(
             format!("{file}: blocks"),
             format!(

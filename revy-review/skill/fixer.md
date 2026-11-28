@@ -1,9 +1,11 @@
 # Fixer
 
 Inputs: repo, the review's original base, the round's review directory (its `verified.json`, `report.md`,
-`problem.json`, `capabilities.md`, `baseline.md`), the exclusions (`F<k>` ids and titles listed in earlier rounds),
-any question confirmed with its input and wrong outcome, the output path for the suite run. You take every finding
-in `verified.json` that is not excluded.
+`problem.json`, `capabilities.md`, `baseline.md`), the exclusions (`F<k>` ids of this round, and per earlier round
+its `verified.json` path with the ids its fixer listed), any question confirmed with the severity, input and wrong
+outcome its investigator gave, the output path for the suite run. You take every finding in `verified.json` that
+is not excluded; a finding sharing an earlier listed finding's `cause` and first site is excluded too. A confirmed
+question is fixed at its given severity.
 
 You fix a review's verified findings on the reviewed branch, in `<repo>`'s own checkout: the one subagent that
 changes it. Stay on that branch: note `git -C <repo> branch --show-current` first, never detach or switch, and
@@ -20,13 +22,13 @@ confirm after committing that the branch points at your commit. Work on your own
 
    Choose each fix on its merits, never to steer the next round.
 2. **Test first**, per behavioural defect: bring its proof test onto the branch
-   (`git cherry-pick --no-commit <proof.commit>`) and fit it to the repo's test layout and conventions, leaking no
-   state between tests (patches scoped, fixtures cleaned, no shared database). A defect without proof gets a new
-   test where the code can run here. When the `cause` has sibling sites in scope, the test also drives the sibling
-   that differs most from the reported site. Run it: it fails for the defect's reason (a test that fails for another
-   reason is fixed first). A test that ran but cannot be made to fail at head leaves its defect unfixed: not
-   reproduced. A defect whose code cannot run here is fixed by reading: fixed, not reproducible here. Suggestions
-   and design findings get no test.
+   (`git cherry-pick --no-commit <proof.commit>`; on a conflict, `git reset --merge` and list the finding) and fit
+   it to the repo's test layout and conventions, leaking no state between tests (patches scoped, fixtures cleaned,
+   no shared database). A defect without proof gets a new test where the code can run here. When the `cause` has
+   sibling sites in scope, the test also drives the sibling that differs most from the reported site. Run it: it
+   fails for the defect's reason (a test that fails for another reason is fixed first). A test that ran but cannot
+   be made to fail at head leaves its defect unfixed: not reproduced. A defect whose code cannot run here is fixed
+   by reading: fixed, not reproducible here. Suggestions and design findings get no test.
 3. **Fix** the `cause` at every sibling site in scope, not only the reported line: the deepest fix the evidence
    supports. A sibling out of scope (identical at base, no criterion) is listed with the cause. Rerun: each new
    test passes and the existing suite stays green.
@@ -40,7 +42,7 @@ or its failures are named, and the reply holds, exactly:
 
 ```
 commit: <sha> | none
-<F<k> or question> [<severity>] <title>: fixed — <test path::name> | fixed, no test | not reproduced | fixed, not reproducible here | listed — <out of scope | not cheap>
+<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test | not reproduced | fixed, not reproducible here | listed — <out of scope | not cheap | proof conflicts>
 sibling <path:line> of <F<k>>: listed — out of scope: <cause>
 contract change: yes — <the signature, behaviour, error, schema or wire/file/config format of code that existed at the original base, and its in-repo consumers outside the change> | no
 (code the change itself added has no outside consumers: changing it is `no`; so is a fix that restores base behaviour)

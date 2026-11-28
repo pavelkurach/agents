@@ -26,18 +26,19 @@ collide. Work on your own judgement, without asking. Read the repo at head with 
 Write `capabilities.md` in the review directory: one line per purpose, `- <purpose>: <tool and how to call it>` or
 `- <purpose>: none — <fallback>`, then the workspace every subagent sets up and tears down. Write its
 placeholders literally, in your isolation steps too, never as this review's values: later reviews of the change copy
-the file, and each subagent fills them from its own brief: `<repo>`, `<review dir>` and `<head>` from its inputs,
-`<n>` its key, `<h>` the first 7 characters of `<head>`, and `<rev>` = `<head>` unless its brief names another
-revision:
+the file, and each subagent fills them from its own brief: `<repo>`, `<review dir>`, `<base>` and `<head>` from its
+inputs, `<n>` its key, `<h>` the first 7 characters of `<head>`, and `<rev>` = `<head>` unless its brief names
+another revision:
 
 ```
 - workspace:
   - proofs branch: git -C <repo> worktree add -B revy/<h>/proofs-<n> <review dir>/scratch/<n> <head>
     commit each proof test on its own, staging only its files; never push
   - detached: git -C <repo> worktree add --detach <review dir>/scratch/<n> <rev>
+  - base, beside either: git -C <repo> worktree add --detach <review dir>/scratch/<n>-base <base>
   - then, in the worktree: <your isolation steps> | no isolation needed — <why>
   - tear down: <stop and remove what the isolation steps started>;
-    git -C <repo> worktree remove --force <review dir>/scratch/<n>
+    git -C <repo> worktree remove --force <review dir>/scratch/<n> (and <n>-base); never a worktree outside scratch/
 ```
 
 Done when every purpose has a line, the workspace gives every shared thing a per-`<n>` instance or says why none is

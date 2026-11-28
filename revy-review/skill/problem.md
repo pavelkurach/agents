@@ -28,13 +28,13 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
    changed, is `partly`.
 5. **Scope creep.** Every changed hunk that serves no criterion, grouped by cause: one entry `S1`, `S2`, … per
    cause, with every site sharing it (`sites`) and why it is unrelated. Three edits with one cause are one entry.
-6. **blocks**: true when any core criterion is `not_met`, or no criterion is `met`.
+6. **blocks**: true when any core criterion is `not_met`, or every criterion is `not_met` or `partly`.
 7. **Depth.** It sets how many lens reviewers run. Read the diff stat and hunks; where a hunk's reach decides the
    level, look further at head.
    - `full`: the change alters a contract with consumers outside the diff (signature, behaviour, default, error,
      schema, wire/file/config format), or touches concurrency, persistence or migrations, security or authz, money,
      cross-boundary error handling or public API. Typical for a non-trivial change.
-   - `focused`: logic changes whose consumers all sit in the diff or are few and local.
+   - `focused`: logic changes whose every consumer sits in the diff.
    - `light`: no runtime behaviour reaches a consumer: tests only, docs or comments, formatting, renames whose every
      reference is in the diff.
 
@@ -43,9 +43,9 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
 8. **Focus.** For `light`, a note on what the change is and where its risk lies, e.g. "adds only a test: does it
    assert the claimed behaviour, fail without the fix, stay isolated and deterministic?". At other depths, one only
    when a single risk dominates the change.
-9. **Specialists.** Every `Specialist: <name> (dispatch: when relevant) — <files>` line in `<review dir>/rules.txt`:
-   read its files against the diff; skip it only when the change holds nothing its prompt covers, and when unsure,
-   dispatch it. Every skip has a one-line reason.
+9. **Specialists.** Every `Specialist: <name> (dispatch: <mode>) — <files>` line in `<review dir>/rules.txt`:
+   `always` is dispatched; for `when relevant`, read its files against the diff, skip it only when the change holds
+   nothing its prompt covers, and when unsure, dispatch it. Every skip has a one-line reason.
 
 Write `<review dir>/problem.json` (each site `"path:line"`, repo-relative, line at head):
 
@@ -58,11 +58,11 @@ Write `<review dir>/problem.json` (each site `"path:line"`, repo-relative, line 
  "blocks": false}
 ```
 
-Done when `revy-review check` reports no error naming `problem.json`, every criterion's verdict rests on a walked
-scenario, and every changed hunk serves a criterion or sits in a scope-creep entry. Reply exactly:
+Done when `revy-review check <review dir>` reports no error naming `problem.json`, every criterion's verdict rests
+on a walked scenario, and every changed hunk serves a criterion or sits in a scope-creep entry. Reply exactly:
 
 ```
 depth: <full | focused | light> — <why>
 focus: <note> | none
-specialist <name>: dispatched | skipped — <reason>      (one per `when relevant` specialist)
+specialist <name>: dispatched — <its files> | skipped — <reason>      (one per `Specialist:` line)
 ```

@@ -19,11 +19,14 @@ From this folder:
 
 ## Use
 - `/revy-review` reviews the current branch; `/revy-review <PR/MR | commit | A..B>` reviews that target.
-- `/revy-review fix` reviews your branch and fixes the findings on its own; nothing waits for you. Each round
+- `/revy-review fix` reviews your branch and fixes the findings on its own; nothing waits for you. Fixes land in
+  the worktree that has the branch checked out; uncommitted tracked work there is first committed as
+  `wip: revy-review snapshot` (undo: `git reset --soft HEAD~1`). Each round
   re-reviews only the previous round's fixes, at a depth that follows their severity, for at most 5 rounds; one
   commit per round, never pushed. It ends with one summary per round and what is left open.
 
-Reviews live in `~/.revy/reviews/<repo>/<target>/<base7>..<head7>/`; `report.md` there is the report you edit
+Reviews live in `~/.revy/reviews/<repo>/<target>/<base7>..<head7>/`, `<repo>` being the main worktree's name, so
+all worktrees of a repository share them; `report.md` there is the report you edit
 before posting. Every finding names its root cause, the decision that makes it possible, and the sibling sites
 that share it, so a fix removes the cause everywhere. A finding whose claim rests on runtime behaviour, and outside `fix` every blocking one, comes with
 a test that fails at head wherever its code can run here, committed on a local `revy/<head7>/proofs-<n>` branch.

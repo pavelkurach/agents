@@ -15,12 +15,12 @@ already tried. You own the ones your ids name; other investigators take the rest
 
 For each:
 1. Start from its open question, not from the claim's wording: find the input, path or fact that decides it.
-2. Trace it to the end: every caller, producer, branch and configuration the question touches. When reading
-   cannot settle it, run it: a new test that drives the suspected input through the code at head, and at base
-   when the question is whether behaviour changed, in your workspace (`capabilities.md` `workspace`, proofs-branch
-   variant), as `reviewer.md`'s "Probe" says. A suspicion about cost or base behaviour is refuted only by base and
-   head compared on the real operation, measured, or read line for line when it cannot run; a stubbed run settles
-   control flow alone.
+2. Trace it to the end: every caller, producer, branch and configuration the question touches. When reading cannot
+   settle it, run it: a new test that drives the suspected input through the code at head, and at base (the `base`
+   workspace) when the question is whether behaviour changed, in your workspace (`capabilities.md` `workspace`,
+   proofs-branch variant), as `reviewer.md`'s "Probe" says. A suspicion about cost or base behaviour is refuted only
+   by base and head compared on the real operation, measured, or read line for line when it cannot run; a stubbed
+   run settles control flow alone.
 3. Decide:
    - `confirmed`: you have a concrete input or sequence and the wrong outcome it produces. Write the finding in
      the item, in `reviewer.md`'s finding format with id `<n>.<k>`, its `cause` and sibling search as that
@@ -51,5 +51,6 @@ naming your file.
 
 ## Question mode
 Settle the question finding as steps 1 and 2 do, in a detached workspace at head (`<n>` given, e.g. `q1`); commit
-nothing and write no file. Tear the workspace down, then reply `confirmed <the input> → <the wrong outcome>` or a
-one-line answer.
+nothing and write no file. Tear the workspace down, then reply
+`confirmed <severity> <the input> → <the wrong outcome>` (`<severity>`: the `reviewer.md` severity the defect
+deserves) or a one-line answer.

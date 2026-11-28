@@ -44,10 +44,10 @@ every probe you run. Fall back to reading source and grep only where it lists no
   present, a throw/panic/unwrap), find every place that produces that data (other modes, flags, platforms,
   generated entries) and check each.
 - Criteria: for each criterion, find every path its invariant covers, unchanged paths included, and check each
-  holds it at head.
+  holds it at head. In a fix round, only the criteria a fixed finding's `breaks` touches.
 
 ## Context: learn why the code is the way it is
-- Read the ticket and every linked issue or discussion you can reach.
+- `problem.json` carries the ticket; open a linked thread only when a finding turns on it.
 - `git log -p` and `git blame` the functions and lines the diff touches: earlier fixes and their messages are
   constraints the change must keep.
 - Read the project's contributing, design or architecture docs, and the existing tests of the touched code.
@@ -98,13 +98,13 @@ overflow, parsing and encoding, any vs_base claim about cost or ordering, and an
 `why_not_run`.
 
 A run probe is a new test that drives the riskiest cells' inputs through the changed code at their extremes: scale
-as depth, length and thread count as well as item count, timed when cost matters; empty and absent inputs; a
-failure midway. Write it in the repo's own test framework and layout where it can run there, a standalone script
-otherwise; run it at head, and at base when the question is whether behaviour or cost changed. A probe that stubs
-or skips the costly operation settles control flow, never cost; rerunning the existing suite or a search settles
-nothing about the new case. Record the command and what it printed. A wrong outcome the probe shows is a finding.
-When the code cannot run here (missing toolchain or service, build too slow), record `why_not_run`: the riskiest
-cell is then unproven, so the unit is `suspect` with that cell as the claim. Work offline.
+as depth, length and thread count as well as item count, timed when cost matters; empty and absent inputs; a failure
+midway. Write it in the repo's own test framework and layout where it can run there, a standalone script otherwise;
+run it at head, and at base (the `base` workspace) when the question is whether behaviour or cost changed. A probe
+that stubs or skips the costly operation settles control flow, never cost; rerunning the existing suite or a search
+settles nothing about the new case. Record the command and what it printed. A wrong outcome the probe shows is a
+finding. When the code cannot run here (missing toolchain or service, build too slow), record `why_not_run`: the
+riskiest cell is then unproven, so the unit is `suspect` with that cell as the claim. Work offline.
 
 Run every probe in your workspace: set it up and tear it down per `capabilities.md` `workspace`, proofs-branch
 variant. A finding whose claim rests on runtime behaviour the code alone does not show (the kind an author

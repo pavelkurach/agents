@@ -19,7 +19,7 @@ Example:            (optional; mostly language packs)
 
 - `revy-review rules` reads only `When:` (required) and `langs:` (optional) and prints them in the index; the rest
   of the file is for the reviewer who opens it. `langs` is a hint: reviewers skip a rule whose languages the change
-  does not hold. Omit it for a rule that applies to any language.
+  does not hold. `any`, or no line, marks a rule for any language.
 - `When` names a change in the diff, not a principle; keep it to one short sentence. `Ask` is checkable with evidence.
 - `When: always` asks reviewers to apply the rule to every changed file.
 - Write `Ask` and `Report as`. `Not when` only for a rule with a known look-alike that reviewers would otherwise

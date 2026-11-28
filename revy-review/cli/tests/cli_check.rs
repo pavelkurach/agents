@@ -62,7 +62,35 @@ fn problem_blocks_flag_disagreeing_with_criteria_is_rejected() {
 }
 
 #[test]
-fn problem_with_no_criterion_met_blocks() {
+fn problem_with_every_criterion_partly_blocks() {
+    let mut problem = valid_problem();
+    problem["criteria"][0]["verdict"] = json!("partly");
+    problem["criteria"][1]["verdict"] = json!("partly");
+    problem["blocks"] = json!(false);
+    let fx = with_problem(&problem);
+
+    let assert = check(&fx);
+
+    assert.failure().stderr(
+        "problem.json: blocks: is false but the criteria give true (every criterion is not_met or partly)\n",
+    );
+}
+
+#[test]
+fn problem_with_every_criterion_unverifiable_does_not_block() {
+    let mut problem = valid_problem();
+    problem["criteria"][0]["verdict"] = json!("unverifiable");
+    problem["criteria"][1]["verdict"] = json!("unverifiable");
+    problem["blocks"] = json!(false);
+    let fx = with_problem(&problem);
+
+    let assert = check(&fx);
+
+    assert.success();
+}
+
+#[test]
+fn problem_with_partly_and_unverifiable_criteria_does_not_block() {
     let mut problem = valid_problem();
     problem["criteria"][0]["verdict"] = json!("partly");
     problem["criteria"][1]["verdict"] = json!("unverifiable");
@@ -71,9 +99,7 @@ fn problem_with_no_criterion_met_blocks() {
 
     let assert = check(&fx);
 
-    assert.failure().stderr(
-        "problem.json: blocks: is false but the criteria give true (no criterion is met)\n",
-    );
+    assert.success();
 }
 
 #[test]
