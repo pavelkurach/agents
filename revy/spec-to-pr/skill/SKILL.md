@@ -60,7 +60,7 @@ worktree it runs revy-review with that target and `fix`; the target is none — 
 with the default branch — except in § Changes; revy-review owns the loop. It writes revy-review's final summary
 verbatim to `<directory>/review-summary.md` and returns that path, every round's `report.md` path, the render path
 of the unconfirmed suspicions' explanation or `none`, and the blocking findings still open when the loop stopped
-at its round cap, or `none`; the review's verdict line (ready / ready after minor fixes / not ready).
+at its round cap, or `none`; the summary's `verdict:` line (`ready`, `ready after minor fixes`, or `not ready`) with the items that decide it.
 
 **Done:** the reviewer returned all five.
 
