@@ -180,6 +180,29 @@ impl Fixture {
         sha
     }
 
+    /// Commits `writes` and `deletes` on main; returns the commit's sha. `state.json` keeps
+    /// its range until `set_range`.
+    pub fn commit(&self, writes: &[(&str, &str)], deletes: &[&str]) -> String {
+        let root = self.repo.path();
+        for (path, content) in writes {
+            write(root, path, content);
+            git(root, &["add", path]);
+        }
+        for path in deletes {
+            git(root, &["rm", "-q", path]);
+        }
+        git(root, &["commit", "-q", "-m", "more"]);
+        git(root, &["rev-parse", "HEAD"])
+    }
+
+    /// Points `state.json` at the range `base..head`.
+    pub fn set_range(&self, base: &str, head: &str) {
+        self.edit_state(|state| {
+            state["base"] = json!(base);
+            state["head"] = json!(head);
+        });
+    }
+
     /// The merged proofs branch name for the fixture's head.
     pub fn proofs_branch(&self) -> String {
         format!("revy/{}/proofs", &self.head[..7])
@@ -211,35 +234,50 @@ pub fn valid_problem() -> Value {
     })
 }
 
+/// Every floor dimension of a unit's edge-case matrix, answered.
+pub fn unit_cases() -> Value {
+    json!({"size": "n/a: scalar", "boundaries": "empty slice returns 0", "absence": "n/a: no options",
+           "shape": "n/a: flat", "variants": "n/a: one type", "state": "n/a: pure",
+           "failure": "overflow wraps in release", "concurrency": "n/a: no sharing",
+           "vs_base": "base summed with sum(items); head's loop returns the same total"})
+}
+
+/// A `unit` ledger entry with a full matrix and a probe that ran.
+pub fn unit(subject: &str, site: &str, verdict: &str, finding: &Value) -> Value {
+    json!({"kind": "unit", "subject": subject, "site": site, "verdict": verdict, "finding": finding,
+           "cases": unit_cases(), "probe": {"cmd": "python3 probe.py", "output": "total([]) = 0"}})
+}
+
+pub fn no_logic(file: &str) -> Value {
+    json!({"kind": "no_logic", "file": file, "why": "a rename: every reference moved with it"})
+}
+
 pub fn valid_review() -> Value {
     json!({
         "reviewer": 1,
         "lens": null,
         "ledger": [
-            {"kind": "contract", "subject": "total sums all items", "site": "src/calc.rs:2",
-             "verdict": "finding", "finding": "1.1"},
-            {"kind": "contract", "subject": "first returns the head of the list", "site": "src/util.py:2",
-             "verdict": "fine", "finding": null}
+            unit("total sums all items", "src/calc.rs:2", "finding", &json!("1.1")),
+            unit("first returns the head of the list", "src/util.py:2", "fine", &json!(null))
         ],
         "findings": [
             {"id": "1.1", "title": "total drops the last item", "severity": "blocking",
              "sites": ["src/calc.rs:2"], "quote": "items.iter().take(items.len() - 1).sum()",
              "breaks": "total(&[1, 2]) returns 1.", "fix": "Sum every item.",
+             "cause": "total slices off the last element before summing; no sibling sites.",
              "rule": "edge-of-range-change"}
         ]
     })
 }
 
-/// A reviewer file that covers every changed file and found nothing.
+/// A reviewer file that walks a unit in every changed file and found nothing.
 pub fn empty_review(reviewer: u64) -> Value {
     json!({
         "reviewer": reviewer,
         "lens": null,
         "ledger": [
-            {"kind": "contract", "subject": "total keeps its signature", "site": "src/calc.rs:1",
-             "verdict": "fine", "finding": null},
-            {"kind": "contract", "subject": "first returns the head of the list", "site": "src/util.py:1",
-             "verdict": "fine", "finding": null}
+            unit("total", "src/calc.rs:1", "fine", &json!(null)),
+            unit("first", "src/util.py:1", "fine", &json!(null))
         ],
         "findings": []
     })
@@ -254,7 +292,8 @@ pub fn review_with_two_findings() -> Value {
         .push(json!(
             {"id": "1.2", "title": "first panics on an empty list", "severity": "question",
              "sites": ["src/util.py:2"], "quote": "return xs[0]", "breaks": "first([]) raises.",
-             "fix": "Return None.", "rule": null}
+             "fix": "Return None.",
+             "cause": "first indexes without checking for an empty list; no sibling sites.", "rule": null}
         ));
     review
 }
@@ -276,11 +315,14 @@ pub fn valid_verified() -> Value {
             {"id": "F1", "title": "total drops the last item", "severity": "blocking",
              "sites": ["src/calc.rs:2"], "quote": "items.iter().take(items.len() - 1).sum()",
              "breaks": "total(&[1, 2]) returns 1, so every invoice is short by its last line.",
-             "fix": "Sum every item: items.iter().sum().", "rule": "edge-of-range-change",
+             "fix": "Sum every item: items.iter().sum().",
+             "cause": "total slices off the last element before summing; no sibling sites.",
+             "rule": "edge-of-range-change",
              "merged_from": ["1.1"]},
             {"id": "F2", "title": "first panics on an empty list", "severity": "question",
              "sites": ["src/util.py:2", "src/calc.rs:1"], "quote": "return xs[0]",
              "breaks": "first([]) raises IndexError.", "fix": "Return None for an empty list.",
+             "cause": "first indexes without checking for an empty list; no sibling sites.",
              "rule": null, "merged_from": ["1.2"]}
         ],
         "dropped": []

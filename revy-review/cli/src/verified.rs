@@ -7,6 +7,7 @@ use std::str::FromStr;
 use serde::Deserialize;
 
 use crate::diff::HeadFiles;
+use crate::investigations::Shard;
 use crate::model::{
     CriterionId, Diagnostic, FindingId, RepoPath, Round, ScopeCreepId, Severity, Site, Sites, Text,
     VerifiedId, deserialize_from_str, repeats,
@@ -58,6 +59,7 @@ pub struct VerifiedFinding {
     pub quote: String,
     pub breaks: Text,
     pub fix: Text,
+    pub cause: Text,
     pub rule: Option<String>,
     pub proof: Option<Proof>,
     pub merged_from: Vec<Origin>,
@@ -86,12 +88,13 @@ impl Verified {
     }
 }
 
-/// Every reviewer and investigator finding, and every first-round gate item, with its name.
+/// Every reviewer and confirmed finding, and every first-round gate item, with its name.
 ///
 /// Fix rounds reuse problem.json only for its statement and criteria: round 1 already
 /// accounted its gate items.
 pub fn expected(
     reviews: &[(String, Review)],
+    shards: &[Shard],
     problem: Option<&Problem>,
     round: Round,
 ) -> BTreeMap<Origin, String> {
@@ -104,6 +107,14 @@ pub fn expected(
             (
                 Origin::Reviewer(finding.id),
                 format!("reviewer finding {} ({file})", finding.id),
+            )
+        })
+    });
+    let confirmed = shards.iter().flat_map(|shard| {
+        shard.findings().map(move |(_, finding)| {
+            (
+                Origin::Reviewer(finding.id),
+                format!("investigator finding {} ({})", finding.id, shard.file),
             )
         })
     });
@@ -131,7 +142,11 @@ pub fn expected(
                 format!("gate finding {} (scope creep)", creep.id),
             )
         });
-    reviewer.chain(criteria).chain(creep).collect()
+    reviewer
+        .chain(confirmed)
+        .chain(criteria)
+        .chain(creep)
+        .collect()
 }
 
 pub fn check(
@@ -208,7 +223,9 @@ pub fn check(
 
 fn unknown(origin: &Origin, round: Round) -> String {
     match (origin, round) {
-        (Origin::Reviewer(id), _) => format!("{id} is not a finding in any reviews/*.json"),
+        (Origin::Reviewer(id), _) => {
+            format!("{id} is not a finding in any reviews/*.json or investigations/*.json")
+        }
         (Origin::Criterion(_) | Origin::Scope(_), Round::Fix(round)) => {
             format!("gate items are accounted in round 1 only; this is round {round}")
         }

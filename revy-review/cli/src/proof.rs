@@ -8,9 +8,6 @@ use serde::Deserialize;
 
 use crate::model::{Diagnostic, RepoPath, Sha, Text, deserialize_from_str};
 
-/// How many characters of head name a review's proofs branches.
-const SHORT_SHA: usize = 7;
-
 /// `<path>::<test name or line>`: the test file at the proof commit, and the test in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestRef {
@@ -71,19 +68,11 @@ pub struct Proof {
     pub base: AtBase,
 }
 
-/// The branch the verifier merges the kept findings' proving commits into.
-pub fn merged_branch(head: &Sha) -> String {
-    let head = head.as_str();
-    format!("revy/{}/proofs", head.get(..SHORT_SHA).unwrap_or(head))
-}
-
-/// What one proof asks of the repository: its commit, its test file there, and,
-/// for a kept finding, the branch the commit must be on.
+/// What one proof asks of the repository: its commit, and its test file there.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Query {
     pub commit: Sha,
     pub path: RepoPath,
-    pub branch: Option<String>,
 }
 
 /// What git holds for a query, each state implying the ones before it.
@@ -91,7 +80,6 @@ pub struct Query {
 pub enum Found {
     NoCommit,
     NoFile,
-    OffBranch,
     Present,
 }
 
@@ -109,12 +97,11 @@ impl ProofObjects {
     }
 }
 
-/// One cited proof: where it sits, and the branch its commit must be on.
+/// One cited proof, and where it sits.
 #[derive(Debug, Clone)]
 pub struct Cited<'a> {
     pub at: String,
     pub proof: &'a Proof,
-    pub branch: Option<String>,
 }
 
 impl Cited<'_> {
@@ -122,7 +109,6 @@ impl Cited<'_> {
         Query {
             commit: self.proof.commit.clone(),
             path: self.proof.test.path.clone(),
-            branch: self.branch.clone(),
         }
     }
 }
@@ -137,10 +123,6 @@ pub fn check(cited: &Cited<'_>, objects: &ProofObjects) -> Option<Diagnostic> {
         Found::NoFile => format!(
             "test file {} does not exist at commit {commit}",
             cited.proof.test.path
-        ),
-        Found::OffBranch => format!(
-            "commit {commit} is not on branch {}; cherry-pick each kept finding's proving commit there and cite the new sha",
-            cited.branch.as_deref().unwrap_or_default()
         ),
     };
     Some(Diagnostic::new(&cited.at, message))

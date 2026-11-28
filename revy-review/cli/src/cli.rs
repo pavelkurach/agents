@@ -9,12 +9,12 @@ use std::process::ExitCode;
 use crate::check::{self, ReviewDir};
 use crate::diff::Change;
 use crate::git::{self, ShellError};
-use crate::investigations;
+use crate::investigations::{self, Investigations, Shard};
 use crate::model::{Diagnostic, State, parse_json};
 use crate::proof;
 use crate::report;
 use crate::rules::{self, RuleSet};
-use crate::specialists::{self, Specialist};
+use crate::specialists::{self, Parsed, Specialist};
 
 /// What a command produced: output, warnings, and errors that fail it.
 #[derive(Debug, Default)]
@@ -56,8 +56,7 @@ fn finish(result: Result<Outcome, ShellError>) -> ExitCode {
     }
 }
 
-/// Validates every rule and specialist file and prints the index for the languages the
-/// change touches.
+/// Validates every rule and specialist file and prints their index.
 pub fn rules(dir: &Path) -> ExitCode {
     finish(run_rules(dir))
 }
@@ -147,29 +146,26 @@ fn load(dir: &Path) -> Result<Result<ReviewDir, Vec<Diagnostic>>, ShellError> {
     })
 }
 
-/// `investigations/<n>.json` by investigator number; the legacy single file is an error.
-fn load_investigations(
-    dir: &Path,
-    errors: &mut Vec<Diagnostic>,
-) -> Result<investigations::Shards, ShellError> {
-    if dir.join(investigations::LEGACY_FILE).is_file() {
-        errors.push(Diagnostic::new(
-            investigations::LEGACY_FILE,
-            investigations::LEGACY_MIGRATION,
-        ));
-    }
-    let mut shards = investigations::Shards::new();
+/// `investigations/<n>.json`, in investigator-number order.
+fn load_investigations(dir: &Path, errors: &mut Vec<Diagnostic>) -> Result<Vec<Shard>, ShellError> {
+    let mut shards = Vec::new();
     for path in git::files(&dir.join(investigations::DIR), "json")? {
         let file = format!("{}/{}", investigations::DIR, lossy(path.file_name()));
         match investigations::number(&lossy(path.file_stem())) {
             Ok(n) => {
-                if let Some(doc) = keep(errors, read_json(dir, &file)?) {
-                    shards.insert(n, doc);
+                let parsed: Option<Investigations> = keep(errors, read_json(dir, &file)?);
+                if let Some(doc) = parsed {
+                    shards.push(Shard {
+                        file,
+                        n,
+                        items: doc.items,
+                    });
                 }
             }
             Err(message) => errors.push(Diagnostic::new(file, message)),
         }
     }
+    shards.sort_by_key(|shard| shard.n);
     Ok(shards)
 }
 
@@ -216,10 +212,13 @@ fn rule_files(dir: &Path) -> Result<Vec<(String, String, PathBuf)>, ShellError> 
     Ok(found)
 }
 
-/// Every specialist, in load order (file-name order within a source), and the errors of
-/// the files that define none.
-fn specialists(state: &State) -> Result<(Vec<Specialist>, Vec<Diagnostic>), ShellError> {
-    let mut found = Vec::new();
+/// Merged specialists, the files they come from, and the errors of the rest.
+type LoadedSpecialists = (Vec<Specialist>, Vec<Parsed>, Vec<Diagnostic>);
+
+/// Every specialist file that parses, in load order (file-name order within a source), the
+/// specialists they merge into and the errors of files and names that define none.
+fn specialists(state: &State) -> Result<LoadedSpecialists, ShellError> {
+    let mut files = Vec::new();
     let mut errors = Vec::new();
     for source in sources(state) {
         // README.md documents the folder; it is not a specialist.
@@ -229,12 +228,14 @@ fn specialists(state: &State) -> Result<(Vec<Specialist>, Vec<Diagnostic>), Shel
         {
             let text = git::read(&path)?;
             match specialists::parse(&lossy(path.file_stem()), path.clone(), &text) {
-                Ok(specialist) => found.push(specialist),
+                Ok(file) => files.push(file),
                 Err(message) => errors.push(Diagnostic::new(path.display().to_string(), message)),
             }
         }
     }
-    Ok((found, errors))
+    let (merged, merge_errors) = specialists::merge(files.clone());
+    errors.extend(merge_errors);
+    Ok((merged, files, errors))
 }
 
 /// The review directory, loaded and checked clean, with the change it reviews.
@@ -250,7 +251,7 @@ fn checked(dir: &Path) -> Result<Result<(ReviewDir, Change), Vec<Diagnostic>>, S
         rules.extend(rule_files(&rules_dir)?.into_iter().map(|(_, id, _)| id));
     }
     // A broken specialist file is `revy-review rules`'s to report; nobody dispatches it.
-    let (specialists, _) = specialists(state)?;
+    let (specialists, _, _) = specialists(state)?;
     let change = git::change(repo, &state.base, &state.head)?;
     let head = git::head_files(repo, &state.head, review_dir.cited_paths())?;
     let queries = review_dir
@@ -285,15 +286,14 @@ fn run_rules(dir: &Path) -> Result<Outcome, ShellError> {
         sets.push(set);
     }
     errors.extend(rules::duplicates(&sets));
-    let (found, specialist_errors) = specialists(&state)?;
+    let (found, files, specialist_errors) = specialists(&state)?;
     errors.extend(specialist_errors);
-    errors.extend(specialists::duplicates(&found));
     let topics: BTreeSet<&str> = sets
         .iter()
         .flat_map(|set| &set.rules)
         .map(|rule| rule.topic.as_str())
         .collect();
-    errors.extend(specialists::unknown_rule_folders(&found, &topics));
+    errors.extend(specialists::unknown_rule_folders(&files, &topics));
     let specialist_index = specialists::index(&found, |folders| rules::index(&sets, Some(folders)));
     Ok(Outcome {
         stdout: rules::index(&sets, None) + &specialist_index,
@@ -311,13 +311,19 @@ fn run_sync(dir: &Path) -> Result<Outcome, ShellError> {
     };
     let path = dir.join(report::FILE);
     let rendered = !path.is_file();
+    let repo = review_dir.state.repo.as_path();
+    let commits = verified
+        .findings
+        .iter()
+        .filter_map(|finding| Some(&finding.proof.as_ref()?.commit))
+        .collect();
+    let branches = git::branches_containing(repo, &commits)?;
+    let unresolved = investigations::unresolved(&review_dir.reviews, &review_dir.investigations);
     if rendered {
-        let unresolved =
-            investigations::unresolved(&review_dir.reviews, &review_dir.investigations);
         let mut sources = BTreeMap::new();
         for finding in &verified.findings {
             if let Some(proof) = &finding.proof
-                && let Some(source) = git::test_source(review_dir.state.repo.as_path(), proof)?
+                && let Some(source) = git::test_source(repo, proof)?
             {
                 sources.insert(finding.id, source);
             }
@@ -326,7 +332,7 @@ fn run_sync(dir: &Path) -> Result<Outcome, ShellError> {
             &path,
             &report::render(
                 &review_dir.state.target,
-                &review_dir.state.head,
+                &branches,
                 verified,
                 &sources,
                 &unresolved,
@@ -336,18 +342,25 @@ fn run_sync(dir: &Path) -> Result<Outcome, ShellError> {
         )?;
     }
     let report = valid!(report::parse(&git::read(&path)?));
-    let summary = format!(
+    let counts = format!(
         "{} findings ({} to post), {} own findings",
         report.posted.len() + report.held,
         report.posted.len(),
         report.own.len()
     );
+    let written = if rendered { "wrote " } else { "" };
     Ok(Outcome {
-        stdout: if rendered {
-            format!("wrote {}: {summary}\n", report::FILE)
-        } else {
-            format!("{}: {summary}\n", report::FILE)
-        },
+        stdout: format!(
+            "{written}{}: {counts}\n{}",
+            report::FILE,
+            report::summary(
+                &report,
+                verified,
+                review_dir.problem.as_ref(),
+                &unresolved,
+                &branches
+            )
+        ),
         warnings: report::outside_diff(&report, &change),
         errors: Vec::new(),
     })

@@ -22,6 +22,8 @@ const RENDERED: &str = "# Review: feature
 
 total(&[1, 2]) returns 1, so every invoice is short by its last line.
 
+Cause: total slices off the last element before summing; no sibling sites.
+
 Fix: Sum every item: items.iter().sum().
 
 ### F2. first panics on an empty list
@@ -30,6 +32,8 @@ Fix: Sum every item: items.iter().sum().
 - where: src/util.py:2, src/calc.rs:1
 
 first([]) raises IndexError.
+
+Cause: first indexes without checking for an empty list; no sibling sites.
 
 Fix: Return None for an empty list.
 
@@ -70,9 +74,9 @@ fn sync_without_report_renders_it_from_verified() {
 
     let assert = sync(&fx);
 
-    assert
-        .success()
-        .stdout("wrote report.md: 2 findings (2 to post), 0 own findings\n");
+    assert.success().stdout(predicates::str::starts_with(
+        "wrote report.md: 2 findings (2 to post), 0 own findings\n",
+    ));
     assert_eq!(read(fx.dir.path(), "report.md"), RENDERED);
 }
 
@@ -102,9 +106,9 @@ fn sync_never_overwrites_the_owners_edits() {
 
     let assert = sync(&fx);
 
-    assert
-        .success()
-        .stdout("report.md: 2 findings (1 to post), 0 own findings\n");
+    assert.success().stdout(predicates::str::starts_with(
+        "report.md: 2 findings (1 to post), 0 own findings\n",
+    ));
     assert_eq!(read(fx.dir.path(), "report.md"), edited);
 }
 
@@ -116,7 +120,7 @@ fn sync_refuses_a_review_directory_that_does_not_check_clean() {
     let assert = sync(&fx);
 
     assert.failure().stderr(
-        "reviews/2.json missing: the lens reviewers (4 at depth full) and the specialists state.json records as dispatched need reviews/1.json..4.json, one subagent each\n",
+        "reviews: depth full needs 4 lens reviewer files, found 3 (a lens reviewer is any review whose lens is neither a dispatched specialist nor adversary)\n",
     );
     assert!(!fx.dir.path().join("report.md").exists());
 }
@@ -190,9 +194,9 @@ fn sync_skips_the_rest_of_a_block_not_posted() {
 
     let assert = sync(&fx);
 
-    assert
-        .success()
-        .stdout("report.md: 2 findings (1 to post), 0 own findings\n");
+    assert.success().stdout(predicates::str::starts_with(
+        "report.md: 2 findings (1 to post), 0 own findings\n",
+    ));
 }
 
 #[test]
@@ -202,7 +206,7 @@ fn sync_rejects_a_malformed_own_finding() {
     let assert = sync(&fx);
 
     assert.failure().stderr(
-        "report.md:26: expected `- path:line [severity] — text`, found `- src/util.py:1 — no severity`\n",
+        "report.md:30: expected `- path:line [severity] — text`, found `- src/util.py:1 — no severity`\n",
     );
 }
 
@@ -216,8 +220,8 @@ fn sync_warns_about_a_site_outside_the_diff() {
 
     assert
         .success()
-        .stdout("report.md: 2 findings (2 to post), 1 own findings\n")
-        .stderr("report.md:26: warning: README.md:1 is outside the diff; it would post as a general comment\n");
+        .stdout(predicates::str::starts_with("report.md: 2 findings (2 to post), 1 own findings\n"))
+        .stderr("report.md:30: warning: README.md:1 is outside the diff; it would post as a general comment\n");
 }
 
 #[test]
@@ -230,7 +234,9 @@ fn sync_ignores_sections_it_does_not_post() {
 
     assert
         .success()
-        .stdout("report.md: 2 findings (2 to post), 0 own findings\n")
+        .stdout(predicates::str::starts_with(
+            "report.md: 2 findings (2 to post), 0 own findings\n",
+        ))
         .stderr("");
 }
 
@@ -310,7 +316,9 @@ fn sync_reads_back_a_report_whose_depth_the_owner_edited() {
 
     assert
         .success()
-        .stdout("report.md: 2 findings (2 to post), 0 own findings\n")
+        .stdout(predicates::str::starts_with(
+            "report.md: 2 findings (2 to post), 0 own findings\n",
+        ))
         .stderr("");
 }
 
@@ -326,6 +334,112 @@ fn comments_never_print_the_review_depth() {
             .not()
             .and(predicates::str::contains("changes a public signature").not()),
     );
+}
+
+// --- the owner summary ------------------------------------------------------------
+
+#[test]
+fn sync_summarises_what_posts_by_severity_with_the_blocking_titles() {
+    let fx = with_verified();
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nto post: 1 blocking, 0 non-blocking, 1 question, 0 suggestion\nblocking:\n  total drops the last item\nquestions:\n  F2 first panics on an empty list\n",
+    );
+}
+
+#[test]
+fn sync_summary_follows_the_owners_edits() {
+    let fx = with_report(&format!(
+        "{}- src/util.py:1 [suggestion] — name it head\n",
+        RENDERED.replacen("- post: yes", "- post: no", 1)
+    ));
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(
+        "report.md: 2 findings (1 to post), 1 own findings\nto post: 0 blocking, 0 non-blocking, 1 question, 1 suggestion\nquestions:\n  F2 first panics on an empty list\n",
+    );
+}
+
+#[test]
+fn sync_summary_lists_a_question_the_owner_holds_back() {
+    let fx = with_report(&RENDERED.replace(
+        "- post: yes\n- severity: question",
+        "- post: no\n- severity: question",
+    ));
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(
+        "report.md: 2 findings (1 to post), 0 own findings\nto post: 1 blocking, 0 non-blocking, 0 question, 0 suggestion\nblocking:\n  total drops the last item\nquestions:\n  F2 first panics on an empty list\n",
+    );
+}
+
+#[test]
+fn sync_summary_has_no_questions_line_without_question_findings() {
+    let mut verified = valid_verified();
+    verified["findings"][1]["severity"] = serde_json::json!("suggestion");
+    let fx = with_verified();
+    fx.write_json("verified.json", &verified);
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nto post: 1 blocking, 0 non-blocking, 0 question, 1 suggestion\nblocking:\n  total drops the last item\n",
+    );
+}
+
+#[test]
+fn sync_summary_lists_the_criteria_verdicts() {
+    let fx = with_verified();
+    fx.write_json("problem.json", &valid_problem());
+    let mut verified = valid_verified();
+    verified["findings"][0]["merged_from"] = serde_json::json!(["1.1", "C1"]);
+    verified["findings"][1]["merged_from"] = serde_json::json!(["1.2", "S1"]);
+    fx.write_json("verified.json", &verified);
+
+    let assert = sync(&fx);
+
+    assert
+        .success()
+        .stdout(predicates::str::ends_with("criteria: C1 not_met, C2 met\n"));
+}
+
+#[test]
+fn sync_summary_lists_each_unresolved_suspicion_with_its_check() {
+    let fx = with_unresolved_suspicion();
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::ends_with(
+        "unresolved suspicions:\n  first() may be called with an empty list — check: call first([]) from the billing job\n",
+    ));
+}
+
+#[test]
+fn sync_summary_names_the_branches_holding_kept_proofs() {
+    let (fx, branch) = with_proven_finding();
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::ends_with(format!(
+        "proof branches: {branch}\n"
+    )));
+}
+
+#[test]
+fn sync_lists_every_local_branch_holding_a_kept_proof() {
+    let (fx, branch) = with_proven_finding();
+    support::git(fx.repo.path(), &["branch", "keep-proofs", &branch]);
+
+    let assert = sync(&fx);
+
+    assert.success();
+    assert!(read(fx.dir.path(), "report.md").contains(&format!(
+        "## Proofs\n\nThe reproducing tests are on local branches `keep-proofs`, `{branch}`, never pushed: check one out to run them; `git branch -D <branch>` drops it.\n"
+    )));
 }
 
 // --- proofs --------------------------------------------------------------------
@@ -364,8 +478,8 @@ fn sync_renders_a_proven_findings_reproduction_and_the_proofs_branch() {
         read(fx.dir.path(), "report.md"),
         RENDERED
             .replace(
-                "short by its last line.\n\nFix:",
-                "short by its last line.\n\nReproduced by `tests/calc_test.rs::total_counts_the_last_item` — `cargo test --test calc_test`:\n\n```rs\n#[test]\nfn total_counts_the_last_item() {\n    assert_eq!(calc::total(&[1, 2]), 3);\n}\n```\n\nAt head:\n\n    assertion `left == right` failed\n      left: 1\n     right: 3\n\nAt base:\n\n    test total_counts_the_last_item ... ok\n\nFix:",
+                "short by its last line.\n\nCause:",
+                "short by its last line.\n\nReproduced by `tests/calc_test.rs::total_counts_the_last_item` — `cargo test --test calc_test`:\n\n```rs\n#[test]\nfn total_counts_the_last_item() {\n    assert_eq!(calc::total(&[1, 2]), 3);\n}\n```\n\nAt head:\n\n    assertion `left == right` failed\n      left: 1\n     right: 3\n\nAt base:\n\n    test total_counts_the_last_item ... ok\n\nCause:",
             )
             .replace(
                 "## Review depth\n",
@@ -387,7 +501,7 @@ fn sync_omits_the_base_result_of_a_proof_that_cannot_run_at_base() {
     assert.success();
     assert!(
         read(fx.dir.path(), "report.md")
-            .contains("     right: 3\n\nFix: Sum every item: items.iter().sum().")
+            .contains("     right: 3\n\nCause: total slices off the last element before summing; no sibling sites.\n\nFix: Sum every item: items.iter().sum().")
     );
 }
 
@@ -422,6 +536,8 @@ At head:
 At base:
 
     test total_counts_the_last_item ... ok
+
+Cause: total slices off the last element before summing; no sibling sites.
 
 Fix: Sum every item: items.iter().sum().
 ---
@@ -575,20 +691,14 @@ fn sync_renders_an_unresolved_suspicion_after_the_findings() {
 fn sync_renders_an_unresolved_suspicion_an_investigator_raised() {
     let fx = with_verified();
     fx.write_json(
-        "reviews/5.json",
-        &serde_json::json!({"reviewer": 5, "lens": "investigator", "findings": [], "ledger": [
-            {"kind": "contract", "subject": "first never sees an empty list", "site": "src/util.py:2",
-             "verdict": "suspect", "finding": null,
-             "suspicion": {"id": "5.s1", "claim": "the billing job may pass an empty list",
-                           "evidence": "the job builds xs from a filter",
-                           "open_question": "can the filter return nothing",
-                           "tried": "read the job's filter"}}]}),
-    );
-    fx.write_json(
         "investigations/5.json",
         &serde_json::json!({"items": [{"suspicion": "5.s1", "outcome": "unresolved",
             "reason": "the filter's input lives in production data", "evidence": "the filter has no default",
-            "finding": null, "check": "run the job against an empty day"}]}),
+            "finding": null, "check": "run the job against an empty day",
+            "raised": {"site": "src/util.py:2", "claim": "the billing job may pass an empty list",
+                       "evidence": "the job builds xs from a filter",
+                       "open_question": "can the filter return nothing",
+                       "tried": "read the job's filter"}}]}),
     );
 
     let assert = sync(&fx);
@@ -642,6 +752,8 @@ question (non-blocking): total drops the last item
 
 An invoice of [1, 2] totals 1.
 
+Cause: total slices off the last element before summing; no sibling sites.
+
 Fix: Sum every item: items.iter().sum().
 ---
 src/util.py:1
@@ -663,6 +775,8 @@ question (non-blocking): first panics on an empty list
 first([]) raises IndexError.
 
 Also at src/calc.rs:1.
+
+Cause: first indexes without checking for an empty list; no sibling sites.
 
 Fix: Return None for an empty list.
 ",
@@ -731,4 +845,69 @@ fn comments_refuse_a_report_with_errors() {
     let assert = comments(&fx);
 
     assert.failure().code(1).stdout("");
+}
+
+#[test]
+fn comments_print_the_cause_on_its_own_line_before_the_fix() {
+    let fx = with_report(&RENDERED.replacen("- post: yes", "- post: no", 1));
+
+    let assert = comments(&fx);
+
+    assert.success().stdout(
+        "src/util.py:2
+question (non-blocking): first panics on an empty list
+
+first([]) raises IndexError.
+
+Also at src/calc.rs:1.
+
+Cause: first indexes without checking for an empty list; no sibling sites.
+
+Fix: Return None for an empty list.
+",
+    );
+}
+
+#[test]
+fn comments_follow_the_owners_edit_to_the_cause() {
+    let fx = with_report(&RENDERED.replacen("- post: yes", "- post: no", 1).replace(
+        "first indexes without checking for an empty list; no sibling sites.",
+        "every caller of first assumes a non-empty list.",
+    ));
+
+    let assert = comments(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "\n\nCause: every caller of first assumes a non-empty list.\n\nFix: Return None",
+    ));
+}
+
+#[test]
+fn sync_accepts_a_report_whose_owner_deleted_the_cause_line() {
+    let edited = RENDERED.replace(
+        "Cause: total slices off the last element before summing; no sibling sites.\n\n",
+        "",
+    );
+    let fx = with_report(&edited);
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::starts_with(
+        "report.md: 2 findings (2 to post), 0 own findings\n",
+    ));
+    assert_eq!(read(fx.dir.path(), "report.md"), edited);
+}
+
+#[test]
+fn comments_omit_the_cause_line_the_owner_deleted() {
+    let fx = with_report(&RENDERED.replacen("- post: yes", "- post: no", 1).replace(
+        "Cause: first indexes without checking for an empty list; no sibling sites.\n\n",
+        "",
+    ));
+
+    let assert = comments(&fx);
+
+    assert
+        .success()
+        .stdout(predicates::str::contains("Cause:").not());
 }

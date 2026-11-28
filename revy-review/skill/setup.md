@@ -1,0 +1,58 @@
+# Setup
+
+Inputs: repo, base, head, the review directory, the part to run: `inventory`, `install` (with the commands the
+owner approved) or `baseline`.
+
+You prepare the review of `<base>..<head>` in `<repo>` so that its subagents run with full capabilities and never
+collide. Work on your own judgement, without asking. Read the repo at head with `git show <head>:<path>`;
+`<repo>`'s own checkout stays exactly as it is.
+
+## Inventory
+1. **Capabilities**, by purpose rather than product:
+   - code intelligence (definitions, callers, references, call hierarchy) for each language the change touches
+   - runtime execution: the repo builds and its tests run here (toolchain, dependencies, services)
+   - structured search (syntax-aware) and text search
+
+   Reading source and grep are the floor. For each gap that would materially help navigation or bug detection,
+   name what it adds and the exact command that installs or enables it.
+2. **Isolation.** Subagents run tests in parallel, so no two runs may share what a run writes. From the repo's test
+   config (env files, docker-compose, fixtures, conftest, CI), give everything a test run writes (databases,
+   containers, compose project names, ports, temp and cache dirs, sockets, lock files) a per-subagent instance
+   keyed by `<n>`: database `<db>_revy_<n>`, `COMPOSE_PROJECT_NAME=revy-<h>-<n>`, a port offset, `TMPDIR` inside the
+   worktree. Read-only caches (dependency downloads) stay shared. Seed the worktree's build dir with a
+   copy-on-write clone of the checkout's (`cp -c` on APFS, `cp --reflink=auto` on Linux), so no subagent starts a
+   cold build.
+
+Write `capabilities.md` in the review directory: one line per purpose, `- <purpose>: <tool and how to call it>` or
+`- <purpose>: none — <fallback>`, then the workspace every subagent sets up and tears down. Write its
+placeholders literally, in your isolation steps too, never as this review's values: later reviews of the change copy
+the file, and each subagent fills them from its own brief: `<repo>`, `<review dir>` and `<head>` from its inputs,
+`<n>` its key, `<h>` the first 7 characters of `<head>`, and `<rev>` = `<head>` unless its brief names another
+revision:
+
+```
+- workspace:
+  - proofs branch: git -C <repo> worktree add -B revy/<h>/proofs-<n> <review dir>/scratch/<n> <head>
+    commit each proof test on its own, staging only its files; never push
+  - detached: git -C <repo> worktree add --detach <review dir>/scratch/<n> <rev>
+  - then, in the worktree: <your isolation steps> | no isolation needed — <why>
+  - tear down: <stop and remove what the isolation steps started>;
+    git -C <repo> worktree remove --force <review dir>/scratch/<n>
+```
+
+Done when every purpose has a line, the workspace gives every shared thing a per-`<n>` instance or says why none is
+needed and names no sha or review directory, and every material gap has its suggestion. Reply with the suggestions (each: what it adds, the command) or
+`suggestions: none`.
+
+## Install
+Run the approved commands, then redo the inventory. Done when `capabilities.md` reflects what now works. Reply as
+the inventory does, with each command's outcome.
+
+## Baseline
+In a detached workspace with `<n>` = `baseline`, run the existing tests of every package the change touches
+(`git -C <repo> diff --name-only <base> <head>`), unfiltered, with the repo's own test commands. Write
+`baseline.md` in the review directory: per command, the command, its pass/fail summary and the failing test
+names. Then tear the workspace down.
+
+Done when `baseline.md` holds a run for every touched package, or why one could not run, and the workspace is torn
+down. Reply `done`.

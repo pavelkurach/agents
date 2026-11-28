@@ -1,44 +1,21 @@
-//! `revy-review check`: every file in the review directory, and the accounting across them.
+//! `revy-review check`: every file in the review directory, the accounting across them, and
+//! the counts and open items the coordinator acts on.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::num::NonZeroU32;
 
 use crate::diff::{Change, HeadFiles};
-use crate::investigations::{self, Shards};
-use crate::model::{Diagnostic, Level, RepoPath, Round, State};
-use crate::problem::{self, Problem};
+use crate::investigations::{self, Shard};
+use crate::model::{Diagnostic, RepoPath, Round, State, Text};
+use crate::problem::{self, CriterionVerdict, Problem};
 use crate::proof::{self, Cited, ProofObjects};
-use crate::review::{self, Review};
+use crate::review::{self, LedgerEntry, Probe, Review, Subject, Verdict};
 use crate::specialists::{self, Specialist};
 use crate::verified::{self, Verified};
 
-/// How reviewers number: the depth's lens reviewers 1..=L review the whole change, the
-/// dispatched specialists number on from L+1 in load order up to `last`, then the investigators.
-#[derive(Debug, Clone, Copy)]
-struct Roster {
-    level: Level,
-    last: u32,
-}
-
-impl Roster {
-    fn new(level: Level, dispatched: &[&Specialist]) -> Self {
-        let lens = level.lens_reviewers();
-        let last = (lens + 1..).zip(dispatched).last().map_or(lens, |(n, _)| n);
-        Self { level, last }
-    }
-
-    fn is_specialist(self, n: u32) -> bool {
-        (self.level.lens_reviewers() + 1..=self.last).contains(&n)
-    }
-
-    /// Who reviewers 1..=last are, for messages.
-    fn who(self) -> String {
-        format!(
-            "the lens reviewers ({} at depth {}) and the specialists state.json records as dispatched",
-            self.level.lens_reviewers(),
-            self.level.as_str()
-        )
-    }
-}
+/// How much of an open suspicion's claim and question the counts line shows.
+const CLIP: usize = 120;
 
 /// The parsed files of one review directory; absent files are `None` or empty.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +24,8 @@ pub struct ReviewDir {
     pub problem: Option<Problem>,
     /// `(reviews/<n>.json, review)` in file-name order.
     pub reviews: Vec<(String, Review)>,
-    pub investigations: Shards,
+    /// In investigator-number order.
+    pub investigations: Vec<Shard>,
     pub verified: Option<Verified>,
 }
 
@@ -58,89 +36,172 @@ impl ReviewDir {
             .reviews
             .iter()
             .flat_map(|(_, review)| review.cited_paths());
+        let confirmed = self
+            .investigations
+            .iter()
+            .flat_map(Shard::findings)
+            .flat_map(|(_, finding)| finding.sites.all().map(|site| &site.path));
         let verified = self.verified.iter().flat_map(Verified::cited_paths);
-        problem.chain(reviews).chain(verified).cloned().collect()
-    }
-
-    /// Every proof git must hold; a kept finding's commit must be on the merged proofs branch.
-    /// Once `verified.json` exists only its proofs count: the verifier deletes the
-    /// per-reviewer proofs branches, so their commits may be pruned.
-    pub fn proofs(&self) -> Vec<Cited<'_>> {
-        let unmerged = if self.verified.is_some() {
-            &[][..]
-        } else {
-            &self.reviews[..]
-        };
-        let reviews = unmerged.iter().flat_map(|(file, review)| {
-            review
-                .findings
-                .iter()
-                .enumerate()
-                .filter_map(move |(index, finding)| {
-                    Some(Cited {
-                        at: format!("{file}: findings[{index}].proof"),
-                        proof: finding.proof.as_ref()?,
-                        branch: None,
-                    })
-                })
-        });
-        let merged = proof::merged_branch(&self.state.head);
-        let verified = self.verified.iter().flat_map(|verified| {
-            verified
-                .findings
-                .iter()
-                .enumerate()
-                .filter_map(|(index, finding)| {
-                    Some(Cited {
-                        at: format!("verified.json: findings[{index}].proof"),
-                        proof: finding.proof.as_ref()?,
-                        branch: Some(merged.clone()),
-                    })
-                })
-        });
-        reviews.chain(verified).collect()
-    }
-
-    /// One `<file>: ok (…)` line per file checked.
-    pub fn summary(&self) -> String {
-        let problem = self.problem.iter().map(|problem| {
-            format!(
-                "problem.json: ok ({} criteria, blocks: {})\n",
-                problem.criteria.len(),
-                problem.blocks
-            )
-        });
-        let reviews = self.reviews.iter().map(|(file, review)| {
-            format!(
-                "{file}: ok ({} findings, {} ledger entries)\n",
-                review.findings.len(),
-                review.ledger.len()
-            )
-        });
-        let investigations = self.investigations.iter().map(|(&n, doc)| {
-            format!(
-                "{}: ok ({} items)\n",
-                investigations::file(n),
-                doc.items.len()
-            )
-        });
-        let verified = self.verified.iter().map(|verified| {
-            format!(
-                "verified.json: ok ({} kept, {} dropped)\n",
-                verified.findings.len(),
-                verified.dropped.len()
-            )
-        });
         problem
             .chain(reviews)
-            .chain(investigations)
+            .chain(confirmed)
             .chain(verified)
+            .cloned()
             .collect()
+    }
+
+    /// Every proof git must hold. Once `verified.json` exists only its proofs count: the
+    /// verifier deletes the branches of the proofs it did not keep.
+    pub fn proofs(&self) -> Vec<Cited<'_>> {
+        let Some(verified) = &self.verified else {
+            let reviews = self.reviews.iter().flat_map(|(file, review)| {
+                review
+                    .findings
+                    .iter()
+                    .enumerate()
+                    .map(move |(index, finding)| (format!("{file}: findings[{index}]"), finding))
+            });
+            let confirmed = self.investigations.iter().flat_map(Shard::findings);
+            return reviews
+                .chain(confirmed)
+                .filter_map(|(at, finding)| {
+                    Some(Cited {
+                        at: format!("{at}.proof"),
+                        proof: finding.proof.as_ref()?,
+                    })
+                })
+                .collect();
+        };
+        verified
+            .findings
+            .iter()
+            .enumerate()
+            .filter_map(|(index, finding)| {
+                Some(Cited {
+                    at: format!("verified.json: findings[{index}].proof"),
+                    proof: finding.proof.as_ref()?,
+                })
+            })
+            .collect()
+    }
+
+    /// One `<file>: ok (…)` line per file checked, then the suspicions no investigation
+    /// resolves yet and, in round 1, the gate items.
+    pub fn summary(&self) -> String {
+        let mut out = String::new();
+        if let Some(problem) = &self.problem {
+            let _ = writeln!(
+                out,
+                "problem.json: ok ({} criteria, blocks: {})",
+                problem.criteria.len(),
+                problem.blocks
+            );
+        }
+        for (file, review) in &self.reviews {
+            let _ = writeln!(out, "{file}: ok ({})", counts(review));
+        }
+        for shard in &self.investigations {
+            let _ = writeln!(out, "{}: ok ({} items)", shard.file, shard.items.len());
+        }
+        if let Some(verified) = &self.verified {
+            let _ = writeln!(
+                out,
+                "verified.json: ok ({} kept, {} dropped)",
+                verified.findings.len(),
+                verified.dropped.len()
+            );
+        }
+        let open = investigations::open(&self.reviews, &self.investigations);
+        if !open.is_empty() {
+            out.push_str("open suspicions:\n");
+        }
+        for (id, doubt) in open {
+            let _ = writeln!(
+                out,
+                "  {id} {} — {} | open: {}",
+                doubt.site,
+                clip(doubt.claim.as_str()),
+                clip(doubt.open_question.as_str())
+            );
+        }
+        let gate = self.gate_items();
+        if !gate.is_empty() {
+            let _ = writeln!(out, "gate items: {}", gate.join(", "));
+        }
+        out
+    }
+
+    /// `C<k> <verdict>` per criterion not met or partly met, then `S<k>` per scope creep;
+    /// a fix round has none, round 1 accounted them.
+    fn gate_items(&self) -> Vec<String> {
+        let Some(problem) = self
+            .problem
+            .as_ref()
+            .filter(|_| self.state.round == Round::First)
+        else {
+            return Vec::new();
+        };
+        let criteria = problem
+            .criteria
+            .iter()
+            .filter(|c| {
+                matches!(
+                    c.verdict,
+                    CriterionVerdict::NotMet | CriterionVerdict::Partly
+                )
+            })
+            .map(|c| format!("{} {}", c.id, c.verdict.as_str()));
+        let creep = problem.scope_creep.iter().map(|creep| creep.id.to_string());
+        criteria.chain(creep).collect()
     }
 }
 
-/// Reviewer subagents number 1..=last: the depth's lens reviewers, then the specialists
-/// `state.json` records as dispatched; investigators number after them.
+/// `<lens>: <c> contracts, <u> units, <f> findings, <s> suspicions; probes <r> ran / <b> by
+/// reading / <x> not run`, so a shallow review shows at a glance.
+fn counts(review: &Review) -> String {
+    let walked: Vec<_> = review
+        .ledger
+        .iter()
+        .filter_map(LedgerEntry::walked)
+        .collect();
+    let probes: Vec<&Probe> = walked
+        .iter()
+        .filter_map(|entry| match &entry.subject {
+            Subject::Unit(_, _, probe) => Some(probe),
+            Subject::Contract(_) => None,
+        })
+        .collect();
+    let count = |keep: fn(&Probe) -> bool| probes.iter().filter(|probe| keep(probe)).count();
+    format!(
+        "{}: {} contracts, {} units, {} findings, {} suspicions; probes {} ran / {} by reading / {} not run",
+        review.lens.as_ref().map_or("no lens", |lens| lens.as_str()),
+        walked
+            .iter()
+            .filter(|entry| matches!(entry.subject, Subject::Contract(_)))
+            .count(),
+        probes.len(),
+        review.findings.len(),
+        walked
+            .iter()
+            .filter(|entry| matches!(entry.verdict, Verdict::Suspect(_)))
+            .count(),
+        count(|probe| matches!(probe, Probe::Ran { .. })),
+        count(|probe| matches!(probe, Probe::SettledByReading { .. })),
+        count(|probe| matches!(probe, Probe::NotRun { .. })),
+    )
+}
+
+/// `text` on one line, cut to `CLIP` characters.
+fn clip(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= CLIP {
+        line
+    } else {
+        line.chars().take(CLIP - 1).chain(['…']).collect()
+    }
+}
+
+/// Checks every file; a review's `Role` decides whether it owes coverage of the change.
 pub fn check(
     dir: &ReviewDir,
     rules: &BTreeSet<String>,
@@ -154,6 +215,10 @@ pub fn check(
         dir.state.specialists.as_ref(),
         !dir.reviews.is_empty(),
     );
+    let dispatched: BTreeSet<&str> = dispatched
+        .iter()
+        .map(|specialist| specialist.name.as_str())
+        .collect();
     if let Some(problem) = &dir.problem {
         errors.extend(problem::check(
             "problem.json",
@@ -162,26 +227,29 @@ pub fn check(
             head,
         ));
     }
-    match &dir.state.depth {
-        Some(depth) => {
-            errors.extend(numbered(
-                dir,
-                Roster::new(depth.level, &dispatched),
-                rules,
-                change,
-                head,
-            ));
-        }
-        // Without a depth nobody's number is known, so nothing numbered can be checked.
-        None if needs_depth(dir) => {
-            errors.push(Diagnostic::new(
-                "state.json: depth",
-                "missing; record the review depth before dispatching reviewers: `\"depth\": {\"level\": \"light\" | \"focused\" | \"full\", \"why\": \"<one line>\"}`",
-            ));
-            return errors;
-        }
-        None => {}
+    if dir.state.depth.is_none() && needs_depth(dir) {
+        errors.push(Diagnostic::new(
+            "state.json: depth",
+            "missing; record the review depth before dispatching reviewers: `\"depth\": {\"level\": \"light\" | \"focused\" | \"full\", \"why\": \"<one line>\"}`",
+        ));
     }
+    for (file, review) in &dir.reviews {
+        let stem = file
+            .strip_prefix("reviews/")
+            .and_then(|name| name.strip_suffix(".json"))
+            .unwrap_or(file);
+        let owes_coverage = Role::of(review, &dispatched) == Role::Lens;
+        errors.extend(review::check(
+            file,
+            stem,
+            review,
+            owes_coverage,
+            rules,
+            change,
+            head,
+        ));
+    }
+    errors.extend(shared_numbers(dir));
     errors.extend(
         dir.proofs()
             .iter()
@@ -190,10 +258,21 @@ pub fn check(
     // Until an investigator writes its file, suspicions are open; `complete` demands them
     // resolved once the verifier ran.
     if !dir.investigations.is_empty() {
-        errors.extend(investigations::check(&dir.investigations, &dir.reviews));
+        errors.extend(investigations::check(
+            &dir.investigations,
+            &dir.reviews,
+            rules,
+            head,
+        ));
     }
     if let Some(verified) = &dir.verified {
-        let expected = verified::expected(&dir.reviews, dir.problem.as_ref(), dir.state.round);
+        errors.extend(complete(dir, &dispatched));
+        let expected = verified::expected(
+            &dir.reviews,
+            &dir.investigations,
+            dir.problem.as_ref(),
+            dir.state.round,
+        );
         errors.extend(verified::check(
             verified,
             &expected,
@@ -203,6 +282,24 @@ pub fn check(
         ));
     }
     errors
+}
+
+/// What a review is, from its `lens`; classified once, here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Lens,
+    Specialist,
+    Adversary,
+}
+
+impl Role {
+    fn of(review: &Review, dispatched: &BTreeSet<&str>) -> Self {
+        match review.lens.as_ref().map(Text::as_str) {
+            Some(specialists::ADVERSARY) => Self::Adversary,
+            Some(lens) if dispatched.contains(lens) => Self::Specialist,
+            _ => Self::Lens,
+        }
+    }
 }
 
 /// Reviewers or investigators ran, or the verifier did without a blocking gate stopping
@@ -216,118 +313,91 @@ fn needs_depth(dir: &ReviewDir) -> bool {
 /// The gate may stop a review only in round 1: a fix round neither reruns it nor
 /// recomputes `blocks`, so a stale `blocks: true` must not excuse missing reviews.
 fn gate_blocks(dir: &ReviewDir) -> bool {
-    matches!(dir.state.round, Round::First)
-        && dir.problem.as_ref().is_some_and(|problem| problem.blocks)
+    dir.state.round == Round::First && dir.problem.as_ref().is_some_and(|problem| problem.blocks)
 }
 
-/// Every check that depends on who numbers where.
-fn numbered(
-    dir: &ReviewDir,
-    roster: Roster,
-    rules: &BTreeSet<String>,
-    change: &Change,
-    head: &HeadFiles,
-) -> Vec<Diagnostic> {
+/// `n` keys each subagent's files and workspace, so no two files share one.
+fn shared_numbers(dir: &ReviewDir) -> Vec<Diagnostic> {
+    let numbered = dir
+        .reviews
+        .iter()
+        .map(|(file, review)| (review.reviewer, file))
+        .chain(
+            dir.investigations
+                .iter()
+                .map(|shard| (shard.n, &shard.file)),
+        );
+    let mut first: BTreeMap<NonZeroU32, &String> = BTreeMap::new();
     let mut errors = Vec::new();
-    let last = roster.last;
-    let no_investigator = |n: u32| {
-        format!(
-            "there is no investigator {n}: reviewers 1..{last} are {}; investigators number from {}",
-            roster.who(),
-            last + 1
-        )
-    };
-    for (file, review) in &dir.reviews {
-        let stem = file
-            .strip_prefix("reviews/")
-            .and_then(|name| name.strip_suffix(".json"))
-            .unwrap_or(file);
-        // A specialist reviews only what its prompt covers, which the CLI cannot know, and
-        // an investigator only suspicions: neither owes coverage of the change.
-        let n = review.reviewer.get();
-        let unknown = n > last && !review.is_investigator();
-        if unknown {
+    for (n, file) in numbered {
+        if let Some(earlier) = first.get(&n) {
             errors.push(Diagnostic::new(
-                format!("{file}: reviewer"),
-                format!(
-                    "there is no reviewer {n}: reviewers 1..{last} are {}, and only investigators number after them",
-                    roster.who()
-                ),
+                file,
+                format!("number {n} is also {earlier}; every subagent takes its own n"),
             ));
+        } else {
+            first.insert(n, file);
         }
-        if review.is_investigator() {
-            if n <= last {
-                errors.push(Diagnostic::new(
-                    format!("{file}: reviewer"),
-                    no_investigator(n),
-                ));
-            } else if !dir.investigations.contains_key(&review.reviewer) {
-                errors.push(Diagnostic::new(
-                    file,
-                    format!(
-                        "investigator {n} wrote reviews/{n}.json but no {}; every investigator resolves its group there",
-                        investigations::file(review.reviewer)
-                    ),
-                ));
-            }
-        }
-        let owes_coverage = !roster.is_specialist(n) && !unknown && !review.is_investigator();
-        errors.extend(review::check(
-            file,
-            stem,
-            review,
-            owes_coverage,
-            rules,
-            change,
-            head,
-        ));
-    }
-    errors.extend(
-        dir.investigations
-            .keys()
-            .filter(|n| n.get() <= last)
-            .map(|&n| Diagnostic::new(investigations::file(n), no_investigator(n.get()))),
-    );
-    if dir.verified.is_some() {
-        errors.extend(complete(dir, roster));
     }
     errors
 }
 
-/// What the verifier needs before it runs: every dispatched reviewer's file (unless a blocking gate
-/// stopped the review before any ran) and, when there are suspicions, their investigations.
-fn complete(dir: &ReviewDir, roster: Roster) -> Vec<Diagnostic> {
-    let last = roster.last;
-    let present: BTreeSet<String> = dir.reviews.iter().map(|(file, _)| file.clone()).collect();
-    let required: Vec<String> = (1..=last).map(|n| format!("reviews/{n}.json")).collect();
-    let stopped_at_gate = gate_blocks(dir) && required.iter().all(|file| !present.contains(file));
-    let missing_reviews = required
-        .into_iter()
-        .filter(|file| !stopped_at_gate && !present.contains(file))
-        .map(|file| {
-            Diagnostic::new(
-                format!("{file} missing"),
+/// What the verifier needs before it runs (unless a blocking gate stopped the review before
+/// any reviewer ran): the depth's lens reviewers, a file per dispatched specialist and, when
+/// there are suspicions, their investigations.
+fn complete(dir: &ReviewDir, dispatched: &BTreeSet<&str>) -> Vec<Diagnostic> {
+    if gate_blocks(dir) && dir.reviews.is_empty() {
+        return Vec::new();
+    }
+    let mut errors = Vec::new();
+    let lenses: BTreeSet<&str> = dir
+        .reviews
+        .iter()
+        .filter_map(|(_, review)| review.lens.as_ref().map(Text::as_str))
+        .collect();
+    if let Some(depth) = &dir.state.depth {
+        let needed = depth.level.lens_reviewers();
+        let found = dir
+            .reviews
+            .iter()
+            .filter(|(_, review)| Role::of(review, dispatched) == Role::Lens)
+            .count();
+        if u32::try_from(found).unwrap_or(u32::MAX) < needed {
+            errors.push(Diagnostic::new(
+                "reviews",
                 format!(
-                    "{} need reviews/1.json..{last}.json, one subagent each",
-                    roster.who()
+                    "depth {} needs {needed} lens reviewer files, found {found} (a lens reviewer is any review whose lens is neither a dispatched specialist nor adversary)",
+                    depth.level.as_str()
                 ),
-            )
-        });
+            ));
+        }
+    }
+    errors.extend(
+        dispatched
+            .iter()
+            .filter(|name| !lenses.contains(*name))
+            .map(|name| {
+                Diagnostic::new(
+                    "reviews",
+                    format!(
+                        "no review has lens `{name}`, a specialist state.json records as dispatched"
+                    ),
+                )
+            }),
+    );
     let suspicions: Vec<String> = investigations::raised(&dir.reviews)
         .keys()
         .map(ToString::to_string)
         .collect();
-    let missing_investigations =
-        (dir.investigations.is_empty() && !suspicions.is_empty()).then(|| {
-            Diagnostic::new(
+    if dir.investigations.is_empty() && !suspicions.is_empty() {
+        errors.push(Diagnostic::new(
+            investigations::DIR,
+            format!(
+                "missing; reviews hold suspicions ({}) that investigators must resolve in {}/<n>.json (n: a number no other file uses)",
+                suspicions.join(", "),
                 investigations::DIR,
-                format!(
-                    "missing; reviews hold suspicions ({}) that investigators must resolve in {}/<n>.json, n from {}",
-                    suspicions.join(", "),
-                    investigations::DIR,
-                    last + 1
-                ),
-            )
-        });
-    missing_reviews.chain(missing_investigations).collect()
+            ),
+        ));
+    }
+    errors
 }
