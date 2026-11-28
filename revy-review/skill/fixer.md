@@ -23,7 +23,7 @@ confirm after committing that the branch points at your commit. Work on your own
    Choose each fix on its merits, never to steer the next round.
 2. **Test first**, per behavioural defect: bring its proof test onto the branch
    (`git cherry-pick --no-commit <proof.commit>`; on a conflict, `git reset --merge` and list the finding) and fit
-   it to the repo's test layout and conventions, leaking no state between tests (patches scoped, fixtures cleaned,
+   it to the repo's test layout, conventions and harness (`capabilities.md` `test harness`), leaking no state between tests (patches scoped, fixtures cleaned,
    no shared database). A defect without proof gets a new test where the code can run here. When the `cause` has
    sibling sites in scope, the test also drives the sibling that differs most from the reported site. Run it: it
    fails for the defect's reason (a test that fails for another reason is fixed first). A test that ran but cannot

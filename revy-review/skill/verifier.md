@@ -32,7 +32,7 @@ rerunning proofs. Tear both down before replying.
    - When you refute only the stated reason, judge the proposed fix on its merits: keep the finding if the fix
      still prevents a real failure.
    - A finding you cannot settle either way, by walking or a run, stays, as a `question`.
-3. **Run** a test in `verify` that drives the `breaks` scenario at head for each disputed finding (one reviewer's
+3. **Run** a test in `verify`, built on the existing harness as `reviewer.md`'s "Probe" says, that drives the `breaks` scenario at head for each disputed finding (one reviewer's
    finding against another's `fine` at the same site or contract, or one walking cannot settle) and, unless `fix`
    runs (the fixer reproduces those test-first), for each kept blocking finding without a proof, once. A failing
    test proves it: commit it and give the finding that `proof`. A passing one refutes it only when it drives

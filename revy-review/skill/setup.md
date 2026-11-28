@@ -11,6 +11,8 @@ collide. Work on your own judgement, without asking. Read the repo at head with 
 1. **Capabilities**, by purpose rather than product:
    - code intelligence (definitions, callers, references, call hierarchy) for each language the change touches
    - runtime execution: the repo builds and its tests run here (toolchain, dependencies, services)
+   - test harness, per package the change touches: where its tests live, the fixtures, factories, builders and
+     fakes they share (conftest, test utils, test containers, seed data), and the command that runs one test
    - structured search (syntax-aware) and text search
 
    Reading source and grep are the floor. For each gap that would materially help navigation or bug detection,

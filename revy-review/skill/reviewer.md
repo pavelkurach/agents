@@ -99,8 +99,9 @@ overflow, parsing and encoding, any vs_base claim about cost or ordering, and an
 
 A run probe is a new test that drives the riskiest cells' inputs through the changed code at their extremes: scale
 as depth, length and thread count as well as item count, timed when cost matters; empty and absent inputs; a failure
-midway. Write it in the repo's own test framework and layout where it can run there, a standalone script otherwise;
-run it at head, and at base (the `base` workspace) when the question is whether behaviour or cost changed. A probe
+midway. Build it on the existing harness (`capabilities.md` `test harness`): start from the nearest existing test
+of the unit, reuse its fixtures, factories and fakes, and put it where that test lives; write new setup only for
+what no harness provides, and a standalone script only where no test of the package can reach the code; run it at head, and at base (the `base` workspace) when the question is whether behaviour or cost changed. A probe
 that stubs or skips the costly operation settles control flow, never cost; rerunning the existing suite or a search
 settles nothing about the new case. Record the command and what it printed. A wrong outcome the probe shows is a
 finding. When the code cannot run here (missing toolchain or service, build too slow), record `why_not_run`: the
