@@ -132,11 +132,14 @@ When the user asks a question about the presented plan, answer it inside the pla
 1. Answer from `Evidence`; when it lacks the facts, dispatch an explorer for exactly that question and record
    what it found.
 2. Append the question and answer to `plan.md` § `FAQ` per [writing.md](references/writing.md).
-3. When the answer changes the plan — a decision, a slice, a criterion, a contract — apply it as a patch (below)
+3. When the question is about something the plan mentions — a concept, component, symbol, or behavior — also
+   add it to the glossary as `- term: one-line definition`, ending with a link to the FAQ entry: the FAQ holds
+   the detailed answer, and every mention gets the short one on hover.
+4. When the answer changes the plan — a decision, a slice, a criterion, a contract — apply it as a patch (below)
    and name what changed in the entry.
-4. Render again per step 8, and give the user the answer plus the page path.
+5. Render again per step 8, and give the user the answer plus the page path.
 
-**Done:** the entry is in `FAQ`, any patch is logged with its re-review, and the render shows the entry.
+**Done:** the entry is in `FAQ`, anything asked about that the plan mentions is in the glossary, any patch is logged with its re-review, and the render shows the entry.
 
 ## Patching
 
