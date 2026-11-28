@@ -16,12 +16,12 @@ to review, every finding in a review report, or a piece of code: picture first, 
 with no prior context, every claim backed by evidence. Follow-up questions land in the explanation's FAQ.
 
 - `skill/SKILL.md`: the workflow (frame, explore, draft, verify, render, follow-ups).
-- `skill/references/`: writing and look, evidence, and one shape per mode (`how-it-works`, `task`, `pull-request`, `review-report`, `code`).
+- `skill/references/`: its sections and look, its evidence on top of `common/` (a link to [`revy/common`](revy/common), the rules shared with revy-plan), and one shape per mode (`how-it-works`, `task`, `pull-request`, `review-report`, `code`).
 
 Each explanation lives in `~/.revy-explain/explanations/<slug>/`: `explanation.md`, `log.md` (status, request,
 evidence ledger), `render/` (the rendered page). `revy-plan` reads a matching explanation as the user's baseline.
 Rendering goes to the skill named in `~/.revy-explain/config.toml` (asked for on first run); its writing follows
-revy-render's markdown conventions:
+the markup contract in `revy/common/writing.md`, which revy-render implements:
 
 ```toml
 renderer = "revy-render"
@@ -39,13 +39,13 @@ Invoke as `/revy-explain <question | task | PR | report | code>`.
 requirement clarified, reviewed by lenses picked for what the change touches.
 
 - `skill/SKILL.md`: the workflow (capabilities, frame, explore, decide, draft, review, converge, present).
-- `skill/references/`: evidence, design, reviewer lenses, writing and presentation.
+- `skill/references/`: its evidence on top of `common/` (a link to [`revy/common`](revy/common), the rules shared with revy-explain; impact lanes), design, reviewer lenses, its sections and presentation.
 
 Each plan lives in `~/.revy-plan/plans/<slug>/`: `plan.md`, `log.md` (evidence, decisions, review history),
 `presentation.md` (how to render it). Rendering goes to the skill named in `~/.revy-plan/config.toml` (asked for on first run):
 
 ```toml
-renderer = "visual-plan"
+renderer = "revy-render"
 ```
 
 ```

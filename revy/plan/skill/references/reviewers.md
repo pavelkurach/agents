@@ -15,7 +15,7 @@ Dispatch a lens when the plan meets its condition. Size and shape reviewers to t
 |---|---|---|
 | `spec` | implements a request written by a person | a requirement readable two ways, an edge case nobody decided, a criterion that does not pin the request, a gap between the request and the plan |
 | `consistency` | has more than one slice or decision | contradictions between goal, behavior, decisions, contracts, slices, and criteria; a decision no slice delivers; a slice that delivers nothing; an invariant in the Owner's view that no slice or test keeps |
-| `impact` | changes existing code | a caller or consumer the evidence missed — re-enumerate references on the live tree for every changed symbol and count them; confirm or contest every `unaffected` and `n/a` lane with its own evidence |
+| `impact` | changes existing code | a caller or consumer the evidence missed — re-enumerate references on the live tree for every changed symbol and count them, flagging drift since the snapshot; confirm or contest every `unaffected` and `n/a` lane with its own evidence |
 | `failure` | adds I/O, mutation, shared state, async, retries, or a multi-step operation | a failure path without handling, a partial failure leaving state half-written, a missing compensation, a race, an ordering assumption |
 | `data` | touches stored data, schemas, file or wire formats, flags, or the deploy | old code reading new data and the reverse, rollback, migration lock time, rerun after partial failure, deploy order |
 | `tests` | has acceptance criteria | a criterion that cannot fail, a verify that passes with the work absent, a seam that misses a violating build, a new harness where the project's own would do; a test that protects nothing the rest of the set does not, a test added for coverage alone, a new test where an existing one could change, a test hard to read |
@@ -33,8 +33,9 @@ Give each reviewer:
 - the repo root (and each other repository's root)
 - an output path in `scratch/`
 
-Tell it: verify claims against the live tree with the strongest capability listed, and run probes the way
-evidence.md § Runtime evidence runs them. Each finding states:
+Tell it: verify claims against the plan's snapshot — the one the explorers used, its worktree rebuilt per
+`common/evidence.md` § Worktrees — with the strongest capability listed, and run probes the way
+`common/evidence.md` § Runtime evidence runs them. Each finding states:
 - `severity`: `must-fix` (a bug, inconsistency, or unclarified requirement would ship) or `advisory`
 - `where`: the plan section or slice
 - `issue`: one sentence, standalone

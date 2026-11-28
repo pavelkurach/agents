@@ -15,14 +15,22 @@ nothing they bring, and dive to the bottom of every part the change touches: the
 them, carries why the system is the way it is, what it guarantees, where it breaks, and what each choice trades
 away — never a default to accept on trust.
 
-You coordinate; subagents do the tool-heavy work. Brief each one with only what its task needs — the goal, the
-paths of the files to read, the repo root, the capabilities, an output path — and require a short return: the
-result, how it was verified, risks, open questions. Tool output stays inside the subagent. Run independent
-subagents together.
+You coordinate; subagents do the tool-heavy work, briefed per `common/evidence.md` § Exploring.
 
 When nobody can answer — a subagent run, an unattended session — every question the steps put to the user is
 answered by your recommended default instead: log the question and default in `log.md`, and list each one in
 the plan's accepted unknowns as an assumption the user has not confirmed.
+
+## Shared rules
+
+revy-plan shares its rules with revy-explain in `common/` beside this SKILL.md:
+- `common/evidence.md` — before exploring, and in every explorer's brief: snapshot, markers, citations, the ledger,
+  owner's depth, root cause;
+- `common/writing.md` — before drafting or asking the user a question: the content rules and the markup contract;
+- `common/faq.md` — when the user asks about the presented plan;
+- `common/render.md` — before rendering.
+
+Their open items go to the plan's Risks and accepted unknowns.
 
 ## Files
 
@@ -33,6 +41,8 @@ Plan directory: `~/.revy-plan/plans/<slug>/`.
 | `plan.md` | the plan as it stands — only what is needed to act on it, diagrams included | the user, the implementer, reviewers |
 | `log.md` | how it was built, under these headings: `Status`, `Problem`, `Capabilities`, `Evidence`, `Decisions`, `Reviews`, `Patches` | reviewers (Problem, Capabilities, Evidence), you on resume |
 | `presentation.md` | how `plan.md` should look — reading order, visual form, emphasis | the renderer |
+| `revision.diff` | the snapshot's uncommitted changes, per `common/evidence.md` § Snapshot | worktree rebuilds |
+| `render/` | the renderer's output | the user |
 | `scratch/` | subagent outputs, checkpoints, worktrees | subagents |
 
 `Status` names the current step and what remains; update it after every step. When the plan directory already
@@ -46,21 +56,19 @@ in `Problem`. Its `explanation.md`, FAQ included, is the user's **baseline**: wh
 Without one, the baseline is empty.
 
 - Its claims and its `log.md` § `Evidence` are **leads**, never evidence: they point explorers where to look,
-  and each claim the plan relies on is proven afresh per [evidence.md](references/evidence.md).
+  and each claim the plan relies on is proven afresh per `common/evidence.md`.
 - When your evidence contradicts a baseline claim, tell the user in the next question batch — their
   understanding rests on it.
 - Every question you put to the user, at any step, carries the context they lack: name the baseline section that
-  already covers it, and give inline only what the baseline leaves out — terse, plain English per
-  [writing.md](references/writing.md), a diagram when it has steps, naming the code it rests on.
+  already covers it, and give inline only what the baseline leaves out — terse, plain English per `common/writing.md` § Rules, a diagram when it has steps, naming the code it rests on.
 
 ## Steps
 
 ### 1. Capabilities
 
-Inventory by purpose: code intelligence (definitions, references, call hierarchy) per language touched; the
-project's own build and test commands; structured and text search. A tool the harness loads on demand counts as available.
-Reading source and grep are the floor. When a missing capability would materially sharpen evidence — a language server, a code-graph tool — propose it with
-its install command and wait for the user's answer.
+Inventory capabilities per `common/evidence.md` § Exploring. When a missing capability would materially sharpen
+evidence — a language server, a code-graph tool — propose it with its install command and wait for the user's
+answer.
 
 **Done:** `Capabilities` lists each capability or its fallback, and every proposal has the user's answer.
 
@@ -75,8 +83,10 @@ a new one.
 
 ### 3. Explore
 
-Gather evidence per [evidence.md](references/evidence.md). Dispatch one explorer subagent per independent area
-(a service, a repository, a call path), or one per open question; read a small area yourself. For a bug, the reproduction comes first, then a deep root cause analysis.
+Snapshot the working tree first, before reading any code, per `common/evidence.md` § Snapshot, recording it in
+`Problem`. Then gather evidence per `common/evidence.md` and [evidence.md](references/evidence.md), dispatching
+explorers per `common/evidence.md` § Exploring. For a bug, the reproduction comes first, then a deep root cause
+analysis.
 
 **Done:** entry points, consumers, tests, and config of the affected behavior are enumerated in full; the
 owner's depth of the touched area is recorded; every
@@ -94,9 +104,9 @@ user's answer; with no challenge, `Decisions` says what you checked.
 
 ### 5. Draft
 
-Write `plan.md` per [writing.md](references/writing.md) and [design.md](references/design.md). Drafting is
-judgement over evidence — do it in one subagent given the paths of `log.md` and the references, or yourself
-when the context is already in hand.
+Write `plan.md` per `common/writing.md`, [writing.md](references/writing.md), and
+[design.md](references/design.md). Drafting is judgement over evidence — do it in one subagent given the paths of
+`log.md` and the references, or yourself when the context is already in hand.
 
 **Done:** the checks in design.md § Slices pass; every planned test earns its place per design.md § Tests and
 carries its status; every seam is proven per design.md § Test seams, with its runs
@@ -119,31 +129,19 @@ disposition — and applying each fix as a patch (below).
 
 ### 8. Present
 
-Write `presentation.md` per [writing.md](references/writing.md). Read `renderer` from `~/.revy-plan/config.toml`;
-when the file or key is absent, ask the user which installed skill renders plans and save the answer as
-`renderer = "<skill>"`. Dispatch a subagent to invoke that skill with the paths of `plan.md` and
-`presentation.md`, `log.md` as the evidence ledger, the repository root(s), and an output directory inside the
-plan directory. Tell it `plan.md` is the content, verbatim:
-it renders every item and every diagram edge as written, and `presentation.md` decides only the look. When the
-skill is missing or fails, report the error and ask the user for another.
+Write `presentation.md` per [writing.md](references/writing.md). Render `plan.md` per `common/render.md`, with
+`renderer` read from `~/.revy-plan/config.toml` and `presentation.md` as the look requests.
 
-**Done:** every `plan.md` item and diagram edge appears in the render, and the user has its path plus the plan's
-`Blind spot:` line from Risks.
+**Done:** the page check in `common/render.md` passes, and the user has the page path plus the plan's `Blind spot:`
+line from Risks.
 
 ## Follow-ups
 
-When the user asks a question about the presented plan, answer it inside the plan:
-1. Answer from `Evidence`; when it lacks the facts, dispatch an explorer for exactly that question and record
-   what it found.
-2. Append the question and answer to `plan.md` § `FAQ` per [writing.md](references/writing.md).
-3. When the question is about something the plan mentions — a concept, component, symbol, or behavior — also
-   add it to the glossary as `- term: one-line definition`, ending with a link to the FAQ entry: the FAQ holds
-   the detailed answer, and every mention gets the short one on hover.
-4. When the answer changes the plan — a decision, a slice, a criterion, a contract — apply it as a patch (below)
-   and name what changed in the entry.
-5. Render again per step 8, and give the user the answer plus the page path.
-
-**Done:** the entry is in `FAQ`, anything asked about that the plan mentions is in the glossary, any patch is logged with its re-review, and the render shows the entry.
+Answer every question the user asks about the presented plan inside the plan, per `common/faq.md`. For this
+skill:
+- refreshing the plan is re-gathering evidence for what moved (step 3) and patching what it changes;
+- a body change is a patch (below), logged with its re-review;
+- the render follows step 8.
 
 ## Patching
 

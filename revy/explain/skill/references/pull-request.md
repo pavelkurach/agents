@@ -34,7 +34,7 @@ The overview first, then the walk through the code.
    - a heading `### <what it does> — path::symbol`;
    - the hunk verbatim as a `diff` block, with its location, evidence id, and PR on the fence line —
      ```` ```diff src/rules.rs E7 PR #42 ```` — and its `@@` headers kept, so line numbers resolve;
-   - notes by cohesive chunk, per writing.md § Rules — a hunk often holds several, and each one worth explaining
+   - notes by cohesive chunk, per `common/writing.md` § Rules — a hunk often holds several, and each one worth explaining
      gets its own note: head lines `L250-L258 — …`, base lines for a pure deletion `-L40-L52 — …`. Each says what changed, why, and what it means for the flows above, linking back to them.
 
    Generated, vendored, and lockfile hunks get one line each instead of a stop. Every changed file appears as a

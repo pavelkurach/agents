@@ -11,8 +11,8 @@ The Answer names what the task turns on: the decisions it forces and what each d
 | Enumerate | Scope |
 |---|---|
 | The ask | the task as given, its source quoted — issue, ticket, message |
-| Behaviour today | run, never only read: a bug reproduced; for a feature, the closest existing behaviour run with the project's own command, its output and help text recorded (evidence.md § Runtime evidence) |
-| Root cause | for a bug, after the reproduction: a deep root cause analysis per evidence.md § Root cause |
+| Behaviour today | run, never only read: a bug reproduced; for a feature, the closest existing behaviour run with the project's own command, its output and help text recorded (`common/evidence.md` § Runtime evidence) |
+| Root cause | for a bug, after the reproduction: a deep root cause analysis per `common/evidence.md` § Root cause |
 | Flows | every flow the asked behaviour passes through — its entry points, actors, stages, and branches per how-it-works.md § Enumerate |
 | Code map | the files and symbols in those flows and the role each plays |
 | Constraints | invariants, contracts, consumers one hop out from those symbols, every reader of what they produce, config, compatibility promises |

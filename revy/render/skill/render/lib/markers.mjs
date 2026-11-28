@@ -1,4 +1,4 @@
-// The fixed marker vocabulary from revy-plan's writing.md. Colour carries meaning only here.
+// The fixed marker vocabulary from common/writing.md § Markup contract. Colour carries meaning only here.
 
 const STATUS_RE =
   /^(backward-compatible|feature-flag|scaffolding|breaking|one-way|reversible|unaffected|affected|existing|modified|changed|removed|added|new|pass|context|internal|n\/a)(?![\w-])/;

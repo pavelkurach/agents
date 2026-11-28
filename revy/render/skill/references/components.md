@@ -29,6 +29,10 @@ number ≥ 1 — every list and table body longer than it shows that many and fo
 
 ## In the markdown
 
+The vocabulary — semantic classes, status words, callout prefixes, code-reference and link forms, the glossary
+form, evidence ids — is defined in `common/writing.md` § Markup contract, `common/` beside this skill's SKILL.md; this section is how
+the renderer draws it.
+
 Drawn without a block: status words as a table cell's first word or a bullet's first word (`added`,
 `modified`, `removed`), the four markers, backticked paths (linked), footnotes (`[^1]`, listed at the end), and
 a code fence's caption: text after the language (```` ```rust src/lib.rs — entry point ````). An image is never
@@ -169,10 +173,9 @@ the figure's claim; it is also the SVG's `aria-label` (else the first node's lab
 - Nodes: `A[Parse]:::new`, or `class A,B failure` (state diagrams: `class S failure`; ER: `ORDER:::new {`).
 - Edges: Pele puts no class on an edge. Give the edge an id and class it: `B e1@-->|no| E` then `class e1 failure`.
 - Sequence: a message with a cross head (`-x`, `--x`) is drawn as a failure.
-- Semantic classes: `new` `changed` `removed` `ok` `risk` `failure` `oneway` `accepted` `context`, `focus` (the
-  part the figure is about: highlighter fill, heavy border) and `user` (the reader's side, the accent). `ok` is the
-  success path: green, heavier, and a `✓` disc on the node's corner or before the edge's label. A legend naming the
-  ones used is added under the figure.
+- Semantic classes (the set in `common/writing.md` § Markup contract): `focus` draws a highlighter fill and a
+  heavy border, `user` the accent. `ok` is green, heavier, and a `✓` disc on the node's corner or before the edge's
+  label. A legend naming the ones used is added under the figure.
 - Outcome colours by default: an edge (any diagram type) or a flowchart end node (no outgoing edge) left
   unclassed takes `failure` or `ok` from its label; any author class wins, and inferred ones also carry the class
   `inferred`. Whole words, case-insensitive, identifiers split at case changes (`ShellError` names `error`).

@@ -7,7 +7,7 @@ under that finding; the finding stays.
 
 Copy the report verbatim to `<dir>/report.md` — from a path, pasted text, or the PR's review comments — and cite
 it as `report · <finding id>` (`via:report`). Check out the revision it reviewed — its commit, branch, or PR
-head — per evidence.md § Worktrees. When the report names none, use the working tree and say so under Gaps.
+head — per `common/evidence.md` § Worktrees, a PR head per evidence.md § Worktrees. When the report names none, use the working tree and say so under Gaps.
 
 ## Enumerate
 
@@ -17,7 +17,7 @@ head — per evidence.md § Worktrees. When the report names none, use the worki
 | Sites | the code each finding cites, at the reviewed revision |
 | Flows | the flow each finding runs through, trigger to failure — its entry points, actors, stages, and branches per how-it-works.md § Enumerate |
 | Triggers | the input or sequence that makes each finding bite, as the report states it; reproduced when runnable |
-| Causes | per finding, a deep root cause analysis per evidence.md § Root cause |
+| Causes | per finding, a deep root cause analysis per `common/evidence.md` § Root cause |
 | Effects | what each finding does to the user, the data, and the consumers |
 | Shared ground | findings that share a site, a flow, or a cause |
 
