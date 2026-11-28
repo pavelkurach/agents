@@ -1,5 +1,7 @@
 // Plan markdown + look + repos -> {html, warnings}. Deterministic for fixed inputs.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { escapeHtml } from './escape.mjs';
 import { FIGURE_DEFS } from './figure.mjs';
 import { FONT_CSS } from './fonts.mjs';
@@ -242,8 +244,13 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
   // The ledger is notes, not the document: its lines are linted by ledger rules (no comma runs made lists) and what
   // it is warned about is kept apart, so it cannot drown the document's own warnings.
   const ledgerWarnings = new Set(evidence?.warnings ?? []);
+  // A path the ledger cites that no repository has may be a working file kept beside the ledger (`scratch/probe.md`).
+  const ledgerFile = (rel) => {
+    const abs = evidence?.dir && path.join(evidence.dir, rel);
+    return abs && existsSync(abs) ? pathToFileURL(abs).href : undefined;
+  };
   const appendix = evidenceHtml(evidence, (text, line) => md.renderInline(text, {
-    ctx: { ...ctx, warn: (w) => ledgerWarnings.add(`${w} — ${evidence.name}:${line}`) },
+    ctx: { ...ctx, warn: (w) => ledgerWarnings.add(`${w} — ${evidence.name}:${line}`), ledgerFile },
     line,
     ledger: true,
   }));

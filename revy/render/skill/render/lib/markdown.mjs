@@ -182,9 +182,14 @@ function renderCodeInline(tokens, idx, _opts, env) {
       return `<span class="path path-local">${FILE_ICON}<code>${text}</code>${localOnly(env.ctx, result.rel)}</span>`;
     case 'new':
       return `<span class="path path-new">${FILE_ICON}<code>${text}</code>${env.inComponent ? '' : '<span class="chip chip-new">new file</span>'}</span>`;
-    case 'missing':
-      result.warnings.forEach((w) => env.ctx.warn(w, where, true));
+    case 'missing': {
+      const rel = pathOfSpan(tok.content);
+      const beside = env.ctx.ledgerFile?.(rel);
+      if (beside) return `<a class="path path-local" href="${escapeHtml(beside)}">${FILE_ICON}<code>${text}</code></a>${LOCAL_ONLY}`;
+      // A ledger's scratch files are its own working notes; one that is gone is not a fault in the document.
+      if (!(env.ctx.ledgerFile && rel.startsWith('scratch/'))) result.warnings.forEach((w) => env.ctx.warn(w, where, true));
       return `<span class="path path-nolink">${FILE_ICON}<code>${text}</code></span>`;
+    }
     default:
       return jsonText(tok.content) ? `<code class="code code-json">${inlineJson(tok.content, env.ctx)}</code>` : `<code class="code">${text}</code>`;
   }

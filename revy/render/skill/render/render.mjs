@@ -74,7 +74,7 @@ async function main(argv) {
     return s === undefined ? `${copyName}:${n}` : `${docName}:${s}`;
   };
   const ledger = values.evidence === undefined ? undefined
-    : { name: path.basename(values.evidence), ...parseEvidence(read(values.evidence, 'evidence'), path.basename(values.evidence)) };
+    : { name: path.basename(values.evidence), dir: path.dirname(path.resolve(values.evidence)), ...parseEvidence(read(values.evidence, 'evidence'), path.basename(values.evidence)) };
   const { html, warnings, errors } = await renderPlan({ planText, planName: docName, locate, lookJson, repos, link, evidence: ledger });
   if (values.lint) {
     // Lint: everything is parsed and drawn as for a render, then nothing is written.

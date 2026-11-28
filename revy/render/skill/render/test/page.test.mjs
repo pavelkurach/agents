@@ -184,8 +184,8 @@ test('a removed diagram node that links to its code stays struck through', inChr
 });
 
 test('a long unbroken run in one evidence entry leaves every entry inside the page on a phone', inChrome, async () => {
-  const log = '## Evidence\nE1 via:read `a.md` — lints deny unwrap/expect/panic/todo/unimplemented/unreachable/indexing_slicing/dbg_macro\nE100 via:read revy-review/skill/SKILL.md::frontmatter:L1-L4 — description: "...`fix` fixes the findings and re-reviews. Invoked as /revy-review [target] [fix]." `fix` is an optional trailing word after an optional target.\n';
-  const page = await open('# T\n\nSee E100.\n\n## Glossary\n\n- findings: defect claims with a severity, where, quote, breaks and fix\n- target: what the owner names to review, from nothing to a PR\n', { roots: [tempRepo({ files: { 'revy-review/skill/SKILL.md': '---\\ndescription: x\\n---\\n' }, remote: 'git@github.com:acme/w.git' })], evidence: { name: 'log.md', ...parseEvidence(log, 'log.md') } });
+  const log = '## Evidence\nE1 via:read `a.md` — lints deny unwrap/expect/panic/todo/unimplemented/unreachable/indexing_slicing/dbg_macro\nE100 via:read revy/review/skill/SKILL.md::frontmatter:L1-L4 — description: "...`fix` fixes the findings and re-reviews. Invoked as /revy-review [target] [fix]." `fix` is an optional trailing word after an optional target.\n';
+  const page = await open('# T\n\nSee E100.\n\n## Glossary\n\n- findings: defect claims with a severity, where, quote, breaks and fix\n- target: what the owner names to review, from nothing to a PR\n', { roots: [tempRepo({ files: { 'revy/review/skill/SKILL.md': '---\\ndescription: x\\n---\\n' }, remote: 'git@github.com:acme/w.git' })], evidence: { name: 'log.md', ...parseEvidence(log, 'log.md') } });
   await page.setViewport({ width: 390, height: 900 });
   await page.click('a.ev');
   assert.deepEqual(await page.$eval('#ev-E100', (li) => [li.closest('details').open, li.getBoundingClientRect().right <= 390]), [true, true]);

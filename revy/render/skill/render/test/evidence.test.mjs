@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseEvidence } from '../lib/evidence.mjs';
 import { pushed, render, tempRepo } from './helpers.mjs';
 
@@ -108,4 +112,37 @@ test('a ledger citation naming a labelled place in a markdown file links its lin
   const evidence = { name: 'log.md', ...parseEvidence('## Evidence\nE1 via:read docs/a.md::Tier table:L3-L4 — tiers\n', 'log.md') };
   const { html, warnings } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
   assert.deepEqual([/<span class="ev-cite"><a class="path" href="https:\/\/github\.com\/acme\/w\/blob\/[^/]+\/docs\/a\.md#L3-L4">/.test(html), warnings], [true, []]);
+});
+
+/** A ledger in its own directory, resolving the paths it cites against that directory. */
+function ledgerBeside(files, text) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'revy-ledger-'));
+  Object.entries(files).forEach(([rel, body]) => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    writeFileSync(path.join(dir, rel), body);
+  });
+  return { dir, evidence: { name: 'log.md', dir, ...parseEvidence(text, 'log.md') } };
+}
+
+test('a ledger path found beside the ledger links that local file', async () => {
+  const root = tempRepo({ files: { 'a.txt': 'a' }, remote: 'git@github.com:acme/w.git' });
+  const { dir, evidence } = ledgerBeside({ 'scratch/probe.md': 'probe' }, '## Evidence\nE1 via:read scratch/probe.md — the probe ran\n');
+  const { html } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
+  assert.ok(html.includes(`<a class="path path-local" href="${pathToFileURL(path.join(dir, 'scratch/probe.md')).href}">`));
+});
+
+test('a scratch path only the ledger names is not reported when it is gone', async () => {
+  const root = tempRepo({ files: { 'a.txt': 'a' }, remote: 'git@github.com:acme/w.git' });
+  pushed(root);
+  const { evidence } = ledgerBeside({}, '## Evidence\nE1 via:read scratch/probe.md — the probe ran\n');
+  const { warnings } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
+  assert.deepEqual(warnings, []);
+});
+
+test('a ledger path outside scratch that resolves nowhere is still reported', async () => {
+  const root = tempRepo({ files: { 'a.txt': 'a' }, remote: 'git@github.com:acme/w.git' });
+  pushed(root);
+  const { evidence } = ledgerBeside({}, '## Evidence\nE1 via:read dist/pele.js — the bundle\n');
+  const { warnings } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
+  assert.deepEqual(warnings, ['evidence: 1 warning about log.md itself', 'evidence: path not found in any --repo and not added in Changes: dist/pele.js — log.md:2']);
 });
