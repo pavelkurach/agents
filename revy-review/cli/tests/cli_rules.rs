@@ -262,14 +262,19 @@ fn specialists_are_listed_skills_first_then_in_file_name_order() {
     )));
 }
 
-#[test]
-fn specialist_named_in_both_sources_is_an_error_naming_both_files() {
-    let fx = fixture();
+/// A built-in `security` specialist on rule folder `logic`, in the skill.
+fn with_builtin_security(fx: &Fixture, header: &str) {
     write(
         fx.skill.path(),
         "reviewers/security.md",
-        "Built-in focus.\n",
+        &format!("{header}Built-in focus.\n"),
     );
+}
+
+#[test]
+fn owner_file_extending_a_built_in_specialist_is_listed_once_naming_both_files() {
+    let fx = fixture();
+    with_builtin_security(&fx, "");
     write(
         &fx.plugin(),
         "reviewers/security.md",
@@ -278,9 +283,135 @@ fn specialist_named_in_both_sources_is_an_error_naming_both_files() {
 
     let assert = rules(&fx);
 
-    assert.failure().code(1).stderr(format!(
-        "{}/reviewers/security.md: specialist security is also {}/reviewers/security.md\n",
+    assert.success().stdout(predicates::str::ends_with(format!(
+        "Specialist: security (dispatch: always) — {}/reviewers/security.md + {}/reviewers/security.md\n",
+        fx.skill.path().display(),
+        fx.plugin().display()
+    )));
+}
+
+#[test]
+fn owner_rules_topics_are_added_to_the_built_ins() {
+    let fx = fixture();
+    with_builtin_security(&fx, "rules: logic\n");
+    write(
+        &fx.plugin(),
+        "reviewers/security.md",
+        "rules: rust\n\nThe company's focus.\n",
+    );
+
+    let assert = rules(&fx);
+
+    assert.success().stdout(predicates::str::ends_with(format!(
+        "Specialist: security (dispatch: always) — {}/reviewers/security.md + {}/reviewers/security.md\n  {}  edge-of-range-change (logic) [any] — The diff changes a comparison or range bound.\n  arc-mutex-single-owner (rust) [rust] — The diff wraps state in `Arc<Mutex<_>>`.\n",
+        fx.skill.path().display(),
         fx.plugin().display(),
+        index_header(&fx)
+    )));
+}
+
+#[test]
+fn owner_dispatch_line_overrides_the_built_ins() {
+    let fx = fixture();
+    with_builtin_security(&fx, "dispatch: when relevant\n");
+    write(
+        &fx.plugin(),
+        "reviewers/security.md",
+        "dispatch: always\n\nThe company's focus.\n",
+    );
+
+    let assert = rules(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "Specialist: security (dispatch: always) — ",
+    ));
+}
+
+#[test]
+fn built_in_dispatch_stands_when_the_owner_file_has_none() {
+    let fx = fixture();
+    with_builtin_security(&fx, "dispatch: when relevant\n");
+    write(
+        &fx.plugin(),
+        "reviewers/security.md",
+        "The company's focus.\n",
+    );
+
+    let assert = rules(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "Specialist: security (dispatch: when relevant) — ",
+    ));
+}
+
+#[test]
+fn owner_file_with_only_header_lines_extends_a_built_in() {
+    let fx = fixture();
+    with_builtin_security(&fx, "");
+    write(&fx.plugin(), "reviewers/security.md", "rules: rust\n");
+
+    let assert = rules(&fx);
+
+    assert.success().stdout(predicates::str::ends_with(format!(
+        "Specialist: security (dispatch: always) — {}/reviewers/security.md + {}/reviewers/security.md\n  {}  arc-mutex-single-owner (rust) [rust] — The diff wraps state in `Arc<Mutex<_>>`.\n",
+        fx.skill.path().display(),
+        fx.plugin().display(),
+        index_header(&fx)
+    )));
+}
+
+#[test]
+fn owner_rule_folder_no_rules_directory_has_is_an_error_naming_the_owner_file() {
+    let fx = fixture();
+    with_builtin_security(&fx, "");
+    write(
+        &fx.plugin(),
+        "reviewers/security.md",
+        "rules: nosuch\n\nThe company's focus.\n",
+    );
+
+    let assert = rules(&fx);
+
+    assert.failure().code(1).stderr(format!(
+        "{}/reviewers/security.md: specialist security names rule folder `nosuch`, which no rules directory has\n",
+        fx.plugin().display()
+    ));
+}
+
+#[test]
+fn specialist_named_adversary_is_an_error_naming_its_file_and_is_not_listed() {
+    let fx = fixture();
+    write(
+        &fx.plugin(),
+        "reviewers/adversary.md",
+        "Attack fine verdicts.\n",
+    );
+
+    let assert = rules(&fx);
+
+    assert
+        .failure()
+        .code(1)
+        .stdout(predicates::str::contains("Specialist").not())
+        .stderr(format!(
+            "{}/reviewers/adversary.md: specialist name `adversary` is reserved for the adversarial reviewer; rename the file\n",
+            fx.plugin().display()
+        ));
+}
+
+#[test]
+fn skill_specialist_named_adversary_is_an_error_naming_its_file() {
+    let fx = fixture();
+    write(
+        fx.skill.path(),
+        "reviewers/adversary.md",
+        "Attack fine verdicts.\n",
+    );
+
+    let assert = rules(&fx);
+
+    assert.failure().code(1).stderr(format!(
+        "{}/reviewers/adversary.md: specialist name `adversary` is reserved for the adversarial reviewer; rename the file\n",
         fx.skill.path().display()
     ));
 }

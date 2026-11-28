@@ -1,21 +1,26 @@
 # Problem gate
 
+Inputs: repo, base, head, the target, the review directory, whether the owner may be asked, and the owner's
+one-line goal when they gave one.
+
 You decide, before any deep review, whether the change `<base>..<head>` in `<repo>` addresses the problem it is
-meant to solve. Decide on your own and read whatever code you need — at head through `git show <head>:<path>` or
-a detached worktree under the review directory's `scratch/`; never check out, reset or detach anything in
-`<repo>` itself.
+meant to solve, how deep its review goes and which specialists join it. Decide on your own and read whatever code
+you need, at head through `git show <head>:<path>` or a detached worktree under `<review dir>/scratch/gate`
+(removed before you reply); `<repo>`'s own checkout stays exactly as it is.
 
-Inputs: repo, base, head, the sources (ticket, PR/MR description, linked issue, commit messages, or the owner's
-one-line goal), the review directory.
-
-1. **Statement.** The problem in one or two sentences. `source`: `ticket`, `description`, `commits`, `owner`, or
-   `inferred` when no source states it and you infer it from the commits.
+0. **Sources.** Collect them yourself: the PR/MR title and description and every ticket or issue they link (with
+   whatever forge tool exists), and the commit messages in `<base>..<head>`. A commit message or PR title that
+   states the goal is a source, and its words are a quote. When no source states the goal: if the owner may be
+   asked, reply `need goal` without writing anything; otherwise infer it from the commits.
+1. **Statement.** The problem in one or two sentences. `source`: `ticket`, `description` (the PR/MR title or
+   description), `commits`, `owner`, or `inferred` only when no source states it.
 2. **Criteria.** The acceptance criteria `C1`, `C2`, …. Quote each from its source (`quote`, `implied: false`);
    one no source states but the problem clearly requires gets `quote: null`, `implied: true`. Quoted criteria are
    core; implied ones are not. A criterion states the goal, never the author's mechanism: "a cancelled order is
-   never charged", not "charge() checks the cancelled flag". For each population the goal covers — every caller or
-   principal kind, variant, mode, and every path that produces or shows the affected data — write the invariant it
-   must hold, implied when no source states it.
+   never charged", not "charge() checks the cancelled flag". For each population the goal covers (every caller or
+   principal kind, variant, mode, and every path that produces or shows the affected data), write the invariant it
+   must hold, implied when no source states it. A test-only change's goal is the behaviour it pins; its criteria:
+   the test asserts that behaviour, would fail without it, and runs in the suite.
 3. **Out of scope.** What the sources exclude or defer.
 4. **Verdicts.** For each criterion, find the code that meets it and walk a concrete scenario through it: `met`,
    `partly`, `not_met`, or `unverifiable` (the evidence is outside the repository), with every `path:line` (at
@@ -23,7 +28,24 @@ one-line goal), the review directory.
    changed, is `partly`.
 5. **Scope creep.** Every changed hunk that serves no criterion, grouped by cause: one entry `S1`, `S2`, … per
    cause, with every site sharing it (`sites`) and why it is unrelated. Three edits with one cause are one entry.
-6. **blocks**: true when any core criterion is `not_met`, or no criterion is `met`.
+6. **blocks**: true when any core criterion is `not_met`, or every criterion is `not_met` or `partly`.
+7. **Depth.** It sets how many lens reviewers run. Read the diff stat and hunks; where a hunk's reach decides the
+   level, look further at head.
+   - `full`: the change alters a contract with consumers outside the diff (signature, behaviour, default, error,
+     schema, wire/file/config format), or touches concurrency, persistence or migrations, security or authz, money,
+     cross-boundary error handling or public API. Typical for a non-trivial change.
+   - `focused`: logic changes whose every consumer sits in the diff.
+   - `light`: no runtime behaviour reaches a consumer: tests only, docs or comments, formatting, renames whose every
+     reference is in the diff.
+
+   Unsure between two levels: the deeper one; recall beats speed on every tie. `why` is one line naming the hunk or
+   category that decided it.
+8. **Focus.** For `light`, a note on what the change is and where its risk lies, e.g. "adds only a test: does it
+   assert the claimed behaviour, fail without the fix, stay isolated and deterministic?". At other depths, one only
+   when a single risk dominates the change.
+9. **Specialists.** Every `Specialist: <name> (dispatch: <mode>) — <files>` line in `<review dir>/rules.txt`:
+   `always` is dispatched; for `when relevant`, read its files against the diff, skip it only when the change holds
+   nothing its prompt covers, and when unsure, dispatch it. Every skip has a one-line reason.
 
 Write `<review dir>/problem.json` (each site `"path:line"`, repo-relative, line at head):
 
@@ -36,5 +58,11 @@ Write `<review dir>/problem.json` (each site `"path:line"`, repo-relative, line 
  "blocks": false}
 ```
 
-Done when every criterion has a verdict backed by evidence and every changed hunk serves a criterion or sits in a
-scope-creep entry. Reply `done` when the file is written.
+Done when `revy-review check <review dir>` reports no error naming `problem.json`, every criterion's verdict rests
+on a walked scenario, and every changed hunk serves a criterion or sits in a scope-creep entry. Reply exactly:
+
+```
+depth: <full | focused | light> — <why>
+focus: <note> | none
+specialist <name>: dispatched — <its files> | skipped — <reason>      (one per `Specialist:` line)
+```

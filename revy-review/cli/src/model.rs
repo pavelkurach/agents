@@ -280,7 +280,7 @@ impl FromStr for Sha {
     }
 }
 
-deserialize_from_str!(Site, Text, Sha);
+deserialize_from_str!(RepoPath, Site, Text, Sha);
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "PathBuf")]
@@ -412,17 +412,38 @@ impl State {
     }
 }
 
+/// What to say when a required field is absent, for the fields that need more than serde's
+/// `missing field`.
+fn missing_field_help(field: &str) -> Option<&'static str> {
+    match field {
+        "cause" => Some(
+            "missing; name the root cause: the decision in the code or design that makes this wrong outcome possible, and its sibling sites",
+        ),
+        _ => None,
+    }
+}
+
 /// Parses JSON into `T`, naming the failing field path on error.
 pub fn parse_json<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> Result<T, Diagnostic> {
     let mut deserializer = serde_json::Deserializer::from_str(text);
     serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
         let path = error.path().to_string();
+        let message = error.into_inner().to_string();
+        let absent = message
+            .strip_prefix("missing field `")
+            .and_then(|rest| rest.split_once('`'))
+            .and_then(|(field, _)| Some((field, missing_field_help(field)?)));
+        let (path, message) = match absent {
+            Some((field, help)) if path == "." => (field.to_owned(), help.to_owned()),
+            Some((field, help)) => (format!("{path}.{field}"), help.to_owned()),
+            None => (path, message),
+        };
         let at = if path == "." {
             file.to_owned()
         } else {
             format!("{file}: {path}")
         };
-        Diagnostic::new(at, error.into_inner().to_string())
+        Diagnostic::new(at, message)
     })
 }
 

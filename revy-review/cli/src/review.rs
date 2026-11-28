@@ -21,6 +21,7 @@ pub struct Finding {
     pub quote: String,
     pub breaks: Text,
     pub fix: Text,
+    pub cause: Text,
     pub rule: Option<String>,
     pub proof: Option<Proof>,
 }
@@ -118,19 +119,53 @@ pub enum Verdict {
     Suspect(Suspicion),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "RawEntry")]
-pub struct LedgerEntry {
+/// A contract or unit the reviewer walked at a site, and what it found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Walked {
     pub subject: Subject,
     pub site: Site,
     pub verdict: Verdict,
 }
 
+/// One ledger line: something walked at a site, or a changed file the reviewer declares
+/// free of logic, which then needs no unit.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "RawEntry")]
+pub enum LedgerEntry {
+    Walked(Walked),
+    NoLogic { file: RepoPath, why: Text },
+}
+
+impl LedgerEntry {
+    pub const fn walked(&self) -> Option<&Walked> {
+        match self {
+            Self::Walked(walked) => Some(walked),
+            Self::NoLogic { .. } => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 enum Kind {
     Contract,
     Unit,
+    NoLogic,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum WalkedKind {
+    Contract,
+    Unit,
+}
+
+impl WalkedKind {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Contract => "contract",
+            Self::Unit => "unit",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -145,76 +180,135 @@ enum RawVerdict {
 #[serde(deny_unknown_fields)]
 struct RawEntry {
     kind: Kind,
-    subject: Text,
-    site: Site,
-    verdict: RawVerdict,
+    subject: Option<Text>,
+    site: Option<Site>,
+    verdict: Option<RawVerdict>,
     finding: Option<FindingId>,
     cases: Option<Cases>,
     probe: Option<Probe>,
     suspicion: Option<Suspicion>,
+    file: Option<RepoPath>,
+    why: Option<Text>,
 }
 
 impl TryFrom<RawEntry> for LedgerEntry {
     type Error = String;
     fn try_from(raw: RawEntry) -> Result<Self, String> {
-        let subject = match (raw.kind, raw.cases, raw.probe) {
-            (Kind::Contract, None, None) => Subject::Contract(raw.subject),
-            (Kind::Unit, Some(_), Some(Probe::NotRun { .. }))
-                if matches!(raw.verdict, RawVerdict::Fine) =>
-            {
-                return Err(
-                    "verdict `fine` needs a probe that ran; with probe.why_not_run the verdict is `suspect`"
-                        .to_owned(),
-                );
-            }
-            (Kind::Unit, Some(_), Some(Probe::SettledByReading { .. }))
-                if matches!(raw.verdict, RawVerdict::Suspect) =>
-            {
-                return Err(
-                    "verdict `suspect` with probe.settled_by_reading: a doubt reading did not settle needs a probe that ran ({\"cmd\", \"output\"}) or {\"why_not_run\"}"
-                        .to_owned(),
-                );
-            }
-            (Kind::Unit, Some(cases), Some(probe)) => Subject::Unit(raw.subject, cases, probe),
-            (Kind::Unit, None, _) => return Err("a unit entry needs cases".to_owned()),
-            (Kind::Unit, Some(_), None) => {
-                return Err(
-                    "a unit entry needs probe: {\"cmd\", \"output\"} of what ran, {\"why_not_run\"}, or {\"settled_by_reading\"}"
-                        .to_owned(),
-                );
-            }
-            (Kind::Contract, Some(_), _) => {
-                return Err("cases is only valid on a unit entry".to_owned());
-            }
-            (Kind::Contract, None, Some(_)) => {
-                return Err("probe is only valid on a unit entry".to_owned());
-            }
-        };
-        let verdict = match (raw.verdict, raw.finding, raw.suspicion) {
-            (RawVerdict::Fine, None, None) => Verdict::Fine,
-            (RawVerdict::Finding, Some(id), None) => Verdict::Finding(id),
-            (RawVerdict::Suspect, None, Some(suspicion)) => Verdict::Suspect(suspicion),
-            (RawVerdict::Finding, None, _) => {
-                return Err("verdict `finding` needs the finding id it produced".to_owned());
-            }
-            (RawVerdict::Suspect, _, None) => {
-                return Err("verdict `suspect` needs the suspicion it raised".to_owned());
-            }
-            (RawVerdict::Fine | RawVerdict::Suspect, Some(id), _) => {
-                return Err(format!(
-                    "finding {id} is only valid with verdict `finding`; set it to null"
-                ));
-            }
-            (RawVerdict::Fine | RawVerdict::Finding, _, Some(_)) => {
-                return Err("suspicion is only valid with verdict `suspect`".to_owned());
-            }
-        };
-        Ok(Self {
-            subject,
-            site: raw.site,
-            verdict,
-        })
+        match raw.kind {
+            Kind::NoLogic => no_logic(raw),
+            Kind::Contract => walked(WalkedKind::Contract, raw).map(Self::Walked),
+            Kind::Unit => walked(WalkedKind::Unit, raw).map(Self::Walked),
+        }
     }
+}
+
+fn no_logic(raw: RawEntry) -> Result<LedgerEntry, String> {
+    let walked_fields: Vec<&str> = [
+        ("subject", raw.subject.is_some()),
+        ("site", raw.site.is_some()),
+        ("verdict", raw.verdict.is_some()),
+        ("finding", raw.finding.is_some()),
+        ("cases", raw.cases.is_some()),
+        ("probe", raw.probe.is_some()),
+        ("suspicion", raw.suspicion.is_some()),
+    ]
+    .into_iter()
+    .filter_map(|(field, present)| present.then_some(field))
+    .collect();
+    if !walked_fields.is_empty() {
+        return Err(format!(
+            "a no_logic entry takes only file and why; drop {}",
+            walked_fields.join(", ")
+        ));
+    }
+    match (raw.file, raw.why) {
+        (Some(file), Some(why)) => Ok(LedgerEntry::NoLogic { file, why }),
+        _ => Err(
+            "a no_logic entry needs file (a changed file's repo-relative path) and why (what makes it free of logic)"
+                .to_owned(),
+        ),
+    }
+}
+
+fn walked(kind: WalkedKind, raw: RawEntry) -> Result<Walked, String> {
+    if raw.file.is_some() || raw.why.is_some() {
+        return Err("file and why are only valid on a no_logic entry".to_owned());
+    }
+    let (subject, site, verdict) = match (raw.subject, raw.site, raw.verdict) {
+        (Some(subject), Some(site), Some(verdict)) => (subject, site, verdict),
+        (subject, site, verdict) => {
+            let missing: Vec<&str> = [
+                ("subject", subject.is_none()),
+                ("site", site.is_none()),
+                ("verdict", verdict.is_none()),
+            ]
+            .into_iter()
+            .filter_map(|(field, absent)| absent.then_some(field))
+            .collect();
+            return Err(format!(
+                "a {} entry needs {}",
+                kind.as_str(),
+                missing.join(", ")
+            ));
+        }
+    };
+    let subject = match (kind, raw.cases, raw.probe) {
+        (WalkedKind::Contract, None, None) => Subject::Contract(subject),
+        (WalkedKind::Unit, Some(_), Some(Probe::NotRun { .. }))
+            if matches!(verdict, RawVerdict::Fine) =>
+        {
+            return Err(
+                "verdict `fine` needs a probe that ran; with probe.why_not_run the verdict is `suspect`"
+                    .to_owned(),
+            );
+        }
+        (WalkedKind::Unit, Some(_), Some(Probe::SettledByReading { .. }))
+            if matches!(verdict, RawVerdict::Suspect) =>
+        {
+            return Err(
+                "verdict `suspect` with probe.settled_by_reading: a doubt reading did not settle needs a probe that ran ({\"cmd\", \"output\"}) or {\"why_not_run\"}"
+                    .to_owned(),
+            );
+        }
+        (WalkedKind::Unit, Some(cases), Some(probe)) => Subject::Unit(subject, cases, probe),
+        (WalkedKind::Unit, None, _) => return Err("a unit entry needs cases".to_owned()),
+        (WalkedKind::Unit, Some(_), None) => {
+            return Err(
+                "a unit entry needs probe: {\"cmd\", \"output\"} of what ran, {\"why_not_run\"}, or {\"settled_by_reading\"}"
+                    .to_owned(),
+            );
+        }
+        (WalkedKind::Contract, Some(_), _) => {
+            return Err("cases is only valid on a unit entry".to_owned());
+        }
+        (WalkedKind::Contract, None, Some(_)) => {
+            return Err("probe is only valid on a unit entry".to_owned());
+        }
+    };
+    let verdict = match (verdict, raw.finding, raw.suspicion) {
+        (RawVerdict::Fine, None, None) => Verdict::Fine,
+        (RawVerdict::Finding, Some(id), None) => Verdict::Finding(id),
+        (RawVerdict::Suspect, None, Some(suspicion)) => Verdict::Suspect(suspicion),
+        (RawVerdict::Finding, None, _) => {
+            return Err("verdict `finding` needs the finding id it produced".to_owned());
+        }
+        (RawVerdict::Suspect, _, None) => {
+            return Err("verdict `suspect` needs the suspicion it raised".to_owned());
+        }
+        (RawVerdict::Fine | RawVerdict::Suspect, Some(id), _) => {
+            return Err(format!(
+                "finding {id} is only valid with verdict `finding`; set it to null"
+            ));
+        }
+        (RawVerdict::Fine | RawVerdict::Finding, _, Some(_)) => {
+            return Err("suspicion is only valid with verdict `suspect`".to_owned());
+        }
+    };
+    Ok(Walked {
+        subject,
+        site,
+        verdict,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -227,24 +321,24 @@ pub struct Review {
 }
 
 impl Review {
-    /// The investigator's file: findings it confirmed from suspicions, not a review of the change.
-    pub fn is_investigator(&self) -> bool {
-        self.lens
-            .as_ref()
-            .is_some_and(|lens| lens.as_str() == "investigator")
-    }
-
     /// Every suspicion this reviewer raised, with the site it was raised at.
     pub fn suspicions(&self) -> impl Iterator<Item = (&Site, &Suspicion)> {
-        self.ledger.iter().filter_map(|entry| match &entry.verdict {
-            Verdict::Suspect(suspicion) => Some((&entry.site, suspicion)),
-            Verdict::Fine | Verdict::Finding(_) => None,
-        })
+        self.ledger
+            .iter()
+            .filter_map(LedgerEntry::walked)
+            .filter_map(|entry| match &entry.verdict {
+                Verdict::Suspect(suspicion) => Some((&entry.site, suspicion)),
+                Verdict::Fine | Verdict::Finding(_) => None,
+            })
     }
 
     pub fn cited_paths(&self) -> impl Iterator<Item = &RepoPath> {
         let finding_sites = self.findings.iter().flat_map(|finding| finding.sites.all());
-        let ledger_sites = self.ledger.iter().map(|entry| &entry.site);
+        let ledger_sites = self
+            .ledger
+            .iter()
+            .filter_map(LedgerEntry::walked)
+            .map(|entry| &entry.site);
         finding_sites.chain(ledger_sites).map(|site| &site.path)
     }
 }
@@ -322,6 +416,9 @@ pub fn check(
     let ids: BTreeSet<FindingId> = review.findings.iter().map(|finding| finding.id).collect();
     let mut raised: BTreeMap<SuspicionId, usize> = BTreeMap::new();
     for (index, entry) in review.ledger.iter().enumerate() {
+        let LedgerEntry::Walked(entry) = entry else {
+            continue;
+        };
         let at = format!("{file}: ledger[{index}]");
         let mut error = |message: String| errors.push(Diagnostic::new(&at, message));
         if let Err(message) = head.resolve(&entry.site) {
@@ -349,14 +446,35 @@ pub fn check(
         }
     }
     if owes_coverage {
-        let covered: BTreeSet<&RepoPath> =
-            review.ledger.iter().map(|entry| &entry.site.path).collect();
-        for path in change.files().filter(|path| !covered.contains(path)) {
-            errors.push(Diagnostic::new(
-                format!("{file}: ledger"),
-                format!("changed file {path} has no ledger entry"),
-            ));
-        }
+        errors.extend(coverage(file, &review.ledger, change));
     }
     errors
+}
+
+/// A lens reviewer walks a unit in, or records `no_logic` for, every changed file.
+fn coverage(file: &str, ledger: &[LedgerEntry], change: &Change) -> Vec<Diagnostic> {
+    let covered: BTreeSet<&RepoPath> = ledger
+        .iter()
+        .filter_map(|entry| match entry {
+            LedgerEntry::Walked(Walked {
+                subject: Subject::Unit(..),
+                site,
+                ..
+            }) => Some(&site.path),
+            LedgerEntry::Walked(_) => None,
+            LedgerEntry::NoLogic { file, .. } => Some(file),
+        })
+        .collect();
+    change
+        .files()
+        .filter(|path| !covered.contains(path))
+        .map(|path| {
+            Diagnostic::new(
+                format!("{file}: ledger"),
+                format!(
+                    "changed file {path} has no unit entry: walk its logic as a `unit` entry sited in it, or, when it has none, record one {{\"kind\": \"no_logic\", \"file\": \"{path}\", \"why\": \"…\"}}"
+                ),
+            )
+        })
+        .collect()
 }

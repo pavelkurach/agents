@@ -6,7 +6,8 @@ use std::fmt::Write as _;
 
 use crate::diff::Change;
 use crate::investigations::Unresolved;
-use crate::model::{Depth, Diagnostic, Severity, Sha, Site, Sites, Text, VerifiedId};
+use crate::model::{Depth, Diagnostic, Severity, Site, Sites, Text, VerifiedId};
+use crate::problem::Problem;
 use crate::proof::{self, TestSource};
 use crate::verified::Verified;
 
@@ -19,9 +20,10 @@ const OWN_SECTION: &str = "## My findings";
 ///
 /// A proven finding's body carries its reproduction and, from `sources`, its test's code, so
 /// the comment posted from it does too.
+/// `branches`: the local branches holding the kept proofs.
 pub fn render(
     target: &Text,
-    head: &Sha,
+    branches: &[String],
     verified: &Verified,
     sources: &BTreeMap<VerifiedId, TestSource>,
     unresolved: &[Unresolved],
@@ -33,7 +35,7 @@ pub fn render(
         let sites: Vec<String> = finding.sites.all().map(ToString::to_string).collect();
         let _ = write!(
             out,
-            "### {}. {}\n- post: yes\n- severity: {}\n- where: {}\n\n{}\n\n{}Fix: {}\n\n",
+            "### {}. {}\n- post: yes\n- severity: {}\n- where: {}\n\n{}\n\n{}Cause: {}\n\nFix: {}\n\n",
             finding.id,
             finding.title,
             finding.severity.as_str(),
@@ -44,6 +46,7 @@ pub fn render(
                 .as_ref()
                 .map(|proof| proof::render(proof, sources.get(&finding.id)) + "\n\n")
                 .unwrap_or_default(),
+            finding.cause.as_str().trim(),
             finding.fix.as_str().trim(),
         );
     }
@@ -52,11 +55,28 @@ pub fn render(
         .iter()
         .any(|finding| finding.proof.is_some())
     {
-        let branch = proof::merged_branch(head);
-        let _ = write!(
-            out,
-            "## Proofs\n\nThe reproducing tests are on local branch `{branch}`, never pushed: check it out to run them; `git branch -D {branch}` drops it.\n\n"
-        );
+        out.push_str("## Proofs\n\n");
+        let _ = match branches {
+            [] => writeln!(
+                out,
+                "The reproducing commits are on no local branch; `git branch <name> <commit>` keeps one.\n"
+            ),
+            [branch] => writeln!(
+                out,
+                "The reproducing tests are on local branch `{branch}`, never pushed: check it out to run them; `git branch -D {branch}` drops it.\n"
+            ),
+            _ => {
+                let names: Vec<String> = branches
+                    .iter()
+                    .map(|branch| format!("`{branch}`"))
+                    .collect();
+                writeln!(
+                    out,
+                    "The reproducing tests are on local branches {}, never pushed: check one out to run them; `git branch -D <branch>` drops it.\n",
+                    names.join(", ")
+                )
+            }
+        };
     }
     if !unresolved.is_empty() {
         out.push_str("## Suspicions (unconfirmed)\n\n");
@@ -92,6 +112,87 @@ pub fn render(
     out
 }
 
+/// What the owner needs to decide, for the coordinator to relay.
+///
+/// What posts by severity, the blocking titles, every question finding with its id (posted
+/// or not: each goes to a question settler), the criteria verdicts, the unresolved
+/// suspicions with their checks, and the branches holding the proofs.
+pub fn summary(
+    report: &Report,
+    verified: &Verified,
+    problem: Option<&Problem>,
+    unresolved: &[Unresolved],
+    branches: &[String],
+) -> String {
+    let severities: Vec<Severity> = report
+        .posted
+        .iter()
+        .map(|posted| posted.severity)
+        .chain(report.own.iter().map(|own| own.severity))
+        .collect();
+    let counts: Vec<String> = [
+        Severity::Blocking,
+        Severity::NonBlocking,
+        Severity::Question,
+        Severity::Suggestion,
+    ]
+    .into_iter()
+    .map(|severity| {
+        let count = severities
+            .iter()
+            .filter(|found| **found == severity)
+            .count();
+        format!("{count} {}", severity.as_str())
+    })
+    .collect();
+    let mut out = format!("to post: {}\n", counts.join(", "));
+    let titles: Vec<&str> = report
+        .posted
+        .iter()
+        .filter(|posted| posted.severity == Severity::Blocking)
+        .map(|posted| posted.title.as_str())
+        .collect();
+    if !titles.is_empty() {
+        out.push_str("blocking:\n");
+    }
+    for title in titles {
+        let _ = writeln!(out, "  {title}");
+    }
+    let questions: Vec<String> = verified
+        .findings
+        .iter()
+        .filter(|finding| finding.severity == Severity::Question)
+        .map(|finding| format!("  {} {}\n", finding.id, finding.title.as_str().trim()))
+        .collect();
+    if !questions.is_empty() {
+        out.push_str("questions:\n");
+        out.push_str(&questions.concat());
+    }
+    if let Some(problem) = problem {
+        let verdicts: Vec<String> = problem
+            .criteria
+            .iter()
+            .map(|c| format!("{} {}", c.id, c.verdict.as_str()))
+            .collect();
+        let _ = writeln!(out, "criteria: {}", verdicts.join(", "));
+    }
+    if !unresolved.is_empty() {
+        out.push_str("unresolved suspicions:\n");
+    }
+    for item in unresolved {
+        let _ = writeln!(
+            out,
+            "  {} — check: {}",
+            item.claim.as_str().trim(),
+            item.check.as_str().trim()
+        );
+    }
+    if !branches.is_empty() {
+        let _ = writeln!(out, "proof branches: {}", branches.join(", "));
+    }
+    out
+}
+
 /// A `post: yes` finding block as the owner left it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Posted {
@@ -100,6 +201,8 @@ pub struct Posted {
     pub severity: Severity,
     pub sites: Sites,
     pub breaks: String,
+    /// The owner may delete or rewrite it; nothing depends on it.
+    pub cause: Option<String>,
     pub fix: String,
 }
 
@@ -191,7 +294,7 @@ fn field(line: &str) -> Option<(&str, &str)> {
         .then(|| (key, value.trim()))
 }
 
-/// `- post:`, `- severity:` and `- where:` lines, then why it breaks, then `Fix: …`.
+/// `- post:`, `- severity:` and `- where:` lines, then why it breaks, then an optional `Cause: …`, then `Fix: …`.
 fn parse_finding(
     number: usize,
     title: &str,
@@ -239,10 +342,22 @@ fn parse_finding(
         .iter()
         .rposition(|line| line.starts_with("Fix:"))
         .and_then(|index| {
-            let (breaks, fix) = lines.split_at(index);
+            let (before_fix, fix) = lines.split_at(index);
+            let (breaks, cause) = before_fix
+                .iter()
+                .rposition(|line| line.starts_with("Cause:"))
+                .map_or((before_fix, None), |at| {
+                    let (breaks, cause) = before_fix.split_at(at);
+                    let cause = cause
+                        .join("\n")
+                        .trim_start_matches("Cause:")
+                        .trim()
+                        .to_owned();
+                    (breaks, Some(cause).filter(|cause| !cause.is_empty()))
+                });
             let breaks = breaks.join("\n").trim().to_owned();
             let fix = fix.join("\n").trim_start_matches("Fix:").trim().to_owned();
-            (!breaks.is_empty() && !fix.is_empty()).then_some((breaks, fix))
+            (!breaks.is_empty() && !fix.is_empty()).then_some((breaks, cause, fix))
         })
         .ok_or_else(|| {
             vec![at(
@@ -251,12 +366,13 @@ fn parse_finding(
             )]
         });
     match (severity, sites, body) {
-        (Ok(severity), Ok((where_line, sites)), Ok((breaks, fix))) => Ok(Some(Posted {
+        (Ok(severity), Ok((where_line, sites)), Ok((breaks, cause, fix))) => Ok(Some(Posted {
             where_line,
             title: title.to_owned(),
             severity,
             sites,
             breaks,
+            cause,
             fix,
         })),
         (severity, sites, body) => Err([severity.err(), sites.err(), body.err()]
@@ -316,7 +432,7 @@ const fn label(severity: Severity) -> &'static str {
     }
 }
 
-/// Post-ready comments: location, conventional-comments header, why, fix.
+/// Post-ready comments: location, conventional-comments header, why, cause, fix.
 pub fn comments(report: &Report) -> String {
     let posted = report.posted.iter().map(|posted| {
         let (first, others) = (posted.sites.first(), posted.sites.rest());
@@ -326,8 +442,13 @@ pub fn comments(report: &Report) -> String {
             let others: Vec<String> = others.iter().map(ToString::to_string).collect();
             format!("Also at {}.\n\n", others.join(", "))
         };
+        let cause = posted
+            .cause
+            .as_ref()
+            .map(|cause| format!("Cause: {cause}\n\n"))
+            .unwrap_or_default();
         format!(
-            "{first}\n{}: {}\n\n{}\n\n{also}Fix: {}\n",
+            "{first}\n{}: {}\n\n{}\n\n{also}{cause}Fix: {}\n",
             label(posted.severity),
             posted.title,
             posted.breaks,

@@ -63,7 +63,7 @@ check() {
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' RETURN
   # An empty change (base = head): the CLI still parses every rule and specialist, and indexes only `any` rules.
-  printf '{"repo":"%s","target":"rules-check","base":"%s","head":"%s","skill":"%s"}\n' \
+  printf '{"repo":"%s","target":"rules-check","base":"%s","head":"%s","round":1,"skill":"%s"}\n' \
     "$repo" "$head" "$head" "$skill" > "$tmp/state.json"
   revy-review rules "$tmp" > /dev/null || status=1
   (( $# == 0 )) || lint "$@" || status=1

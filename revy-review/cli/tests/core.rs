@@ -11,6 +11,7 @@ use revy_review::diff::{Change, HeadFiles};
 use revy_review::model::{RepoPath, Site};
 use revy_review::report;
 use revy_review::rules;
+use revy_review::specialists;
 use revy_review::verified::Verified;
 
 fn site(raw: &str) -> Site {
@@ -130,13 +131,13 @@ fn rule_reads_langs_and_when_and_leaves_the_rest_to_the_reviewer() {
 fn rendered_report_parses_back_to_the_verified_findings() {
     let verified: Verified = serde_json::from_str(
         r#"{"findings": [{"id": "F1", "title": "t", "severity": "suggestion", "sites": ["a.rs:1"],
-             "quote": "q", "breaks": "b\n\n- more b", "fix": "f", "rule": null, "merged_from": []}],
+             "quote": "q", "breaks": "b\n\n- more b", "fix": "f", "cause": "c", "rule": null, "merged_from": []}],
             "dropped": []}"#,
     )
     .unwrap();
     let rendered = report::render(
         &"feature".parse().unwrap(),
-        &"abc1234".parse().unwrap(),
+        &[],
         &verified,
         &BTreeMap::new(),
         &[],
@@ -154,5 +155,24 @@ fn rendered_report_parses_back_to_the_verified_findings() {
             posted.fix.as_str()
         ),
         ("t", "b\n\n- more b", "f")
+    );
+}
+
+#[test]
+fn owner_prompt_is_appended_after_the_built_ins_separated_by_a_blank_line() {
+    let built_in =
+        specialists::parse("security", "skill/security.md".into(), "Built-in focus.\n").unwrap();
+    let owner = specialists::parse(
+        "security",
+        "owner/security.md".into(),
+        "rules: rust\n\nThe company's focus.\n",
+    )
+    .unwrap();
+
+    let (merged, errors) = specialists::merge(vec![built_in, owner]);
+
+    assert_eq!(
+        (merged[0].prompt.as_str(), errors.len()),
+        ("Built-in focus.\n\nThe company's focus.", 0)
     );
 }

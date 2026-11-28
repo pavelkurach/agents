@@ -92,8 +92,7 @@ pub fn head_files(
     Ok(HeadFiles::new(files))
 }
 
-/// For each query: whether its commit exists, holds its test file and, when it names one,
-/// is on its branch.
+/// For each query: whether its commit exists and holds its test file.
 pub fn proof_objects(repo: &Path, queries: BTreeSet<Query>) -> Result<ProofObjects, ShellError> {
     let mut found = BTreeMap::new();
     for query in queries {
@@ -107,21 +106,34 @@ pub fn proof_objects(repo: &Path, queries: BTreeSet<Query>) -> Result<ProofObjec
             &format!("{commit}:{}", query.path.as_str()),
         ])? {
             Found::NoFile
-        } else if let Some(branch) = &query.branch
-            && !succeeds(&[
-                "merge-base",
-                "--is-ancestor",
-                commit,
-                &format!("refs/heads/{branch}"),
-            ])?
-        {
-            Found::OffBranch
         } else {
             Found::Present
         };
         found.insert(query, state);
     }
     Ok(ProofObjects::new(found))
+}
+
+/// The local branches that contain any of `commits`, in name order.
+pub fn branches_containing(
+    repo: &Path,
+    commits: &BTreeSet<&Sha>,
+) -> Result<Vec<String>, ShellError> {
+    let mut branches = BTreeSet::new();
+    for commit in commits {
+        let names = git_ok(
+            repo,
+            &[
+                "for-each-ref",
+                "--format=%(refname:short)",
+                "--contains",
+                commit.as_str(),
+                "refs/heads",
+            ],
+        )?;
+        branches.extend(names.lines().map(str::to_owned));
+    }
+    Ok(branches.into_iter().collect())
 }
 
 /// The proof's test as its commit holds it, read with `git show`.
