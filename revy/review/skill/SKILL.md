@@ -34,7 +34,7 @@ step waits for them, and 4a's final summary is all they see.
 `/revy-review [target] [fix]`
 - no target: the current branch vs its merge-base with the default branch. Uncommitted work is reviewed as a
   snapshot commit: `head` = `git stash create` (empty output: `HEAD`); with `fix`, see below. Untracked files are
-  unseen either way: tell the owner which (with `fix`: in the final summary).
+  unseen either way: tell the owner which (with `fix`: in the final summary). `target` is the current branch name.
 - PR/MR number or URL: its head, fetched locally, vs its merge-base with its target branch
 - `<commit>`: `commit^..commit`
 - `<A>..<B>`: only that range; impact is still traced across the whole repository
@@ -51,13 +51,13 @@ committed there as `wip: revy-review snapshot`, and that commit is head; the fin
 
 Review directory: `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/`, where `<repo name>` is the basename of
 the main worktree (the parent of `git -C <repo> rev-parse --path-format=absolute --git-common-dir`), so every
-worktree of one repository shares it; `<slug>` is the target as given (no target: the current branch name) with
-`/` → `-`, kept by every later review of the change; `<base7>`, `<head7>` are the first 7 characters of each sha.
+worktree of one repository shares it; `<slug>` is `target` with `/` → `-`, kept by every later review of the
+change; `<base7>`, `<head7>` are the first 7 characters of each sha.
 An existing one is this review: resume it (the owner may have curated report.md). Scratch files and builds go
 under its `scratch/`; when the review is done, `git -C <repo> worktree remove --force` each worktree still under
 `scratch/`, then delete `scratch/`. No other worktree is touched.
 
-Done when `state.json` holds `{"repo": "<abs path>", "target": "<as given>", "base": "<sha>", "head": "<sha>",
+Done when `state.json` holds `{"repo": "<abs path>", "target": "<target>", "base": "<sha>", "head": "<sha>",
 "mode": "self" | "team", "round": 1, "skill": "<this skill's directory>"}`.
 
 ## 0. Setup and gate
@@ -129,7 +129,9 @@ Done when `check` is clean.
 
 ## 3. Report
 `revy-review sync` renders `report.md` and prints its summary. Relay that summary, with the report's path, to the
-owner; in the fix loop, to no one. Done when `sync` is clean.
+owner; in the fix loop, to no one. End the relay with the line `verdict: <v>` and the items that decide it, `<v>`
+exactly one of: `ready` (no blocking or non-blocking finding open), `ready after minor fixes` (only non-blocking
+findings open), `not ready` (a blocking finding or a `not_met` core criterion open). Done when `sync` is clean.
 
 Outside the fix loop (team mode, and self mode without `fix`): right after sync, dispatch one background
 explainer, `strong`. revy-explain is not model-invocable, so it reads its `SKILL.md` in the skills directory beside
@@ -146,8 +148,9 @@ re-review, fix …. Every round still runs steps 2 and 3, since the fixer works 
 `report.md`. Per round:
 1. **Questions.** Dispatch together one investigator in question mode per `question` finding (the `questions:` list
    `revy-review sync` prints), `top`; inputs: repo, base, head, the review directory, its finding id, `n` = `q<k>`.
-   Confirmed: its reply's severity, input and wrong outcome go to the fixer. Otherwise its one-line answer stands,
-   and its id joins the exclusions.
+   Confirmed: its reply's severity, input and wrong outcome go to the fixer. Otherwise its one-line answer stands:
+   when it rests on a fact the code does not show (an invariant, a guarantee a caller gives), it goes to the fixer to
+   state as a comment where the code relies on it; else its id joins the exclusions.
 2. **Fix.** Dispatch one fixer with `fixer.md`, `strong`; inputs: repo, the review's original base, this round's
    review directory (the fixer takes every finding in its `verified.json`), the exclusions (the owner's, the
    questions answered in step 1, and per earlier round its `verified.json` path with the ids its fixer listed), the
@@ -170,10 +173,11 @@ revision is `head` in its round's `state.json`), each suspicion explained as a f
 it; its render path goes in the final summary, or, when revy-explain is missing or fails, the reason does (no
 question to the owner).
 
-Done when the loop has stopped and the owner has the final summary (with the suspicions' explanation, when any): per
-round, its depth, what it fixed and its commit; then what is open: unresolved suspicions with their checks, defects
-not reproduced, those fixed but not reproducible here, findings listed (out of scope, not cheap, proof conflicts,
-round 5), setup's suggestions, skipped rule errors and untracked files the review did not see.
+Done when the loop has stopped and the owner has the final summary (with the suspicions' explanation, when any): step
+3's `verdict:` line on what is left open; per round, its depth, what it fixed and its commit; then what is open:
+unresolved suspicions with their checks, defects not reproduced, those fixed but not reproducible here, findings
+listed (out of scope, needs owner, proof conflicts, round 5), setup's suggestions, skipped rule errors and untracked
+files the review did not see.
 
 ## 4b. Team mode
 1. The owner curates `report.md` (per finding `post: yes|no`, severity, title, body; `## My findings` takes
@@ -185,3 +189,7 @@ round 5), setup's suggestions, skipped rule errors and untracked files the revie
 4. Post them as a draft/pending review with whatever forge tool exists, only to the confirmed repository and PR/MR.
 5. Done when every comment is confirmed inline at its intended `path:line`, or the owner has the list of those
    that are not, and the owner has the explanation's path (or why it failed).
+6. When the owner pastes the author's replies, dispatch an investigator (question mode, `top`, inputs as 4a step 1
+   plus the reply) per disputed finding: confirm or retract on evidence, never on repetition. A retraction edits
+   `report.md` ("drop N"). A finding on code the change added is not deferrable to a follow-up; a defect that
+   predates the change goes to a filed issue named in the comment.

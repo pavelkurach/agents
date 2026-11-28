@@ -13,16 +13,19 @@ that may prove a finding, and `<n>` = `verify-run`, detached, for experiments th
 rerunning proofs. Tear both down before replying.
 
 1. **Merge** findings whose `cause` is the same decision into one, keeping every site and the highest severity
-   (blocking > non-blocking > question > suggestion). Gate items from `problem.json` merge like reviewer
-   findings, in round 1 only (`state.json` `round`): each criterion `not_met` (blocking) or `partly`
-   (non-blocking) as `C<k>`, each scope-creep entry as `S<k>` (a question: is it meant to be in this change?). A
-   criterion unmet because of a defect a reviewer found IS that defect: add `C<k>` to that finding's
-   `merged_from`. Items on the same sites asking the same question become one; a gate item stands alone only when
-   no finding matches it.
+   (blocking > non-blocking > question > suggestion). Gate items from `problem.json` merge like reviewer findings, in
+   round 1 only (`state.json` `round`): each criterion `not_met` (blocking) or `partly` (non-blocking) as `C<k>`,
+   each scope-creep entry as `S<k>` (a question: is it meant to be in this change, or what its `why` asks). A
+   criterion unmet because of a defect a reviewer found IS that defect: add `C<k>` to that finding's `merged_from`.
+   Items on the same sites asking the same question become one; a gate item stands alone only when no finding matches
+   it.
 2. **Walk** each merged finding: open the code and step through its `breaks` scenario, then walk its `cause`.
    - A `cause` that only restates the symptom is deepened from the code, as `reviewer.md`'s "Root cause" says; a
      sibling the reviewers missed joins `sites` (outside the change: `cause`). A `fix` that patches the instance
      where the cause can be removed is rewritten.
+   - Set the severity from the walked scenario by `reviewer.md`'s "Severity", not from the merge: move it either
+     way when the walk shows another level, and say why in `breaks`; a blocking finding that rests on preference
+     alone becomes a `suggestion`.
    - A claim that a test would still pass without some code (passes by coincidence, cannot fail) is settled by
      running it: remove or stub that code in `verify-run` and run the test; when it cannot run, trace the test's
      assertions step by step. A test that would fail makes the claim false: drop it.
@@ -49,7 +52,10 @@ rerunning proofs. Tear both down before replying.
 
 Write each kept finding's `title`, `breaks`, `cause` and `fix` standalone: a reader who sees only that finding
 learns which code, which sites and which behaviour, named directly rather than through ids (`F<k>`, `C<k>`, `S<k>`,
-`<n>.<k>`, reviewer numbers).
+`<n>.<k>`, reviewer numbers). `fix` asks for what this change should do: the cause at its sites in the change. When
+the cause also has sites outside the change, end `fix` with `Outside this change, <sites> share the cause; fix them
+here or in a follow-up change.` A `question`'s `fix` is conditional: what to change if the
+answer is the one that breaks.
 
 Write `verified.json` in the review directory (`site` = `"path:line"`, repo-relative, line at head; `refuted_by` is
 the code that contradicts the finding):

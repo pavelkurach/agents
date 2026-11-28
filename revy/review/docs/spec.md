@@ -39,6 +39,11 @@ principles, the file formats with what `revy-review check` enforces, and why the
 - **Root cause on every finding.** A finding names the decision that makes its failure possible and every sibling
   site sharing it; the verifier merges by cause and the fixer removes it at every sibling, so a round fixes a class
   of defect rather than one instance.
+- **Severity is urgency, not a filter.** `reviewer.md` "Severity": the bar is the best code for the problem, not
+  code no worse than base, so every improvement is raised; a preference nothing backs is a `suggestion`, never
+  blocking or dropped; the verifier sets the final level from its walk.
+- **Answers go in the code.** In the fix loop a question answered by a fact the code does not show goes to the
+  fixer as a comment where the code relies on it; an answer only in a report helps no later reader.
 - **Suspicions go to the strongest model.** One investigator per independent group of suspicions, in parallel.
 - **Tiers, harness-neutral.** `top` / `strong` / `fast` (SKILL.md) instead of model names (principle 1). A cheaper
   tier for reviewers waits for eval evidence that it keeps recall.
@@ -98,7 +103,8 @@ below is what `check` adds. Every finding, in `reviews/*.json`, an investigation
   - Schema; the quote found within ±3 lines of the first site at head; every `finding` verdict names a finding in
     the file; every cited rule id is a rule file.
   - A lens reviewer's file has, per changed file, at least one `unit` entry sited in it or a `no_logic` entry
-    naming it; the error names the file and both ways. A specialist owes no coverage: the helper cannot know its
+    naming it (a generated or vendored file: one `no_logic` naming what produced it, its input reviewed instead);
+    the error names the file and both ways. A specialist owes no coverage: the helper cannot know its
     focus.
   - A `unit` carries `cases` answering every floor dimension (`size`, `boundaries`, `absence`, `shape`,
     `variants`, `state`, `failure`, `concurrency`, `vs_base`) with non-blank text, and a `probe`: `{cmd, output}`,
@@ -140,6 +146,8 @@ review visible.
   The code comes from the proof commit: the test named by the last `::` segment (parameters and subtests cut) with
   the attributes or decorators above it, through its end; when none is found, the test file's diff in that commit,
   fenced as `diff`.
+- The coordinator ends step 3's relay and fix mode's final summary with `verdict: ready | ready after minor fixes |
+  not ready` and the deciding items; another skill parses it from the final summary, so the three strings are fixed.
 - After the findings: `## Proofs` lists the local branches that contain kept proof commits, with how to run or
   drop them; `## Suspicions (unconfirmed)` renders each unresolved suspicion as `### <claim>` with `- where:`,
   `- evidence:`, `- open question:`, `- check:`; `## Specialists skipped` as `- <name>: <reason>`; `## Review

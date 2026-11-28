@@ -12,9 +12,13 @@ asking.
 Find everything a demanding senior reviewer would raise on this merge request. Defects first, every real defect
 the change introduces or exposes, and also:
 - Tests: does each changed behaviour, each new branch and each failure path have a test that would fail if it
-  broke? Do the tests assert the right outcome, or only that nothing crashed? Name the missing test case precisely.
+  broke? Do the tests assert the right outcome, or only that nothing crashed? Would it fail while the code is still
+  right: does it pin internals a correct change alters (calls on internal collaborators, private state, incidental
+  order, exact log text)? Name the missing test case precisely.
 - Design: APIs, types, names and structure that let callers misuse it, that contradict the rest of the codebase, or
-  that will cost the project later; simpler ways to get the same result.
+  that will cost the project later; simpler ways to get the same result; complexity at any level (line, function,
+  type) a reader cannot take in quickly; generality, options, hooks or APIs no criterion or caller needs (a flag no
+  caller sets, an abstraction with one implementation, a new API with no caller in the change).
 
 With a lens, review everything above, but go deepest on `<lens>`. A `<focus>` names where the change's risk lies:
 start there, then still review everything above. In a fix round it names the previous round's `verified.json` and,
@@ -39,7 +43,10 @@ every probe you run. Fall back to reading source and grep only where it lists no
   raised, default, ordering, concurrency, field, config key, wire or file format, flag. For each, find every caller
   and consumer with code intelligence (find references, call hierarchy, implementations), then text-search the
   names in strings, configs, docs, other languages and tests. Read each one and decide whether it still gets what
-  it relied on: what the old code guaranteed, every caller must still get.
+  it relied on: what the old code guaranteed, every caller must still get. A contract people build, configure,
+  deploy or call with (CLI flag, config key, env var, endpoint, public API, make target) also has its docs as
+  consumers: the README, usage text, changelog or generated reference the project keeps. Docs missing for a new one,
+  or stale for a changed or removed one, are a finding.
 - Inward: for every new assumption the changed code makes (a lookup that must succeed, a value that must be
   present, a throw/panic/unwrap), find every place that produces that data (other modes, flags, platforms,
   generated entries) and check each.
@@ -50,11 +57,15 @@ every probe you run. Fall back to reading source and grep only where it lists no
 - `problem.json` carries the ticket; open a linked thread only when a finding turns on it.
 - `git log -p` and `git blame` the functions and lines the diff touches: earlier fixes and their messages are
   constraints the change must keep.
+- Read the comments, TODOs and docstrings in and around the touched code at base: one that warns against what the
+  change now does, or states an assumption it breaks, is a constraint it must answer; one the change makes false, a
+  TODO it resolves included, is a finding.
 - Read the project's contributing, design or architecture docs, and the existing tests of the touched code.
 - A dependency's source is worth reading only when a finding turns on its behaviour and its docs and what you
   know leave that uncertain; read the version the project pins and name it in the finding.
 
 ## How to look
+- Read each changed function inside its whole file; the tests the change adds state its intent.
 - Walk concrete scenarios, not properties: two calls overlapping with the slower one finishing last; empty,
   missing, duplicate and unusual-configuration inputs; a failure halfway through.
 - Settle every doubt on evidence: prove the defect, or prove the code is right. A doubt you tried and failed to
@@ -63,9 +74,10 @@ every probe you run. Fall back to reading source and grep only where it lists no
   more than a suspicion that turns out fine.
 - `fine` means the code behaves correctly, not that a wrong outcome is acceptable, rare or low impact. Every wrong
   outcome you observe is a finding at whatever severity it deserves; the verifier weighs it.
-- A `fine` verdict answers two questions: does the consumer still get what it relied on, and is this the way the
-  codebase already does the job? Compare with the sibling code and existing helpers before writing `fine`. A `fine`
-  that rests on who calls the code names the search that found every caller, and the callers it found.
+- A `fine` verdict answers two questions: does the consumer still get what it relied on, and is this the best way
+  to do the job, not only the way the codebase already does it? Compare with the sibling code and existing helpers
+  before writing `fine`. A `fine` that rests on who calls the code names the search that found every caller, and the
+  callers it found.
 - Be relentless: after each problem found, and each property confirmed, keep asking how else the same code can fail.
 - **Root cause, for every finding.** Ask why the wrong outcome is possible until you reach the decision that
   allows it: not the line where the failure shows, but a check separated from its action, an invariant nobody
@@ -85,7 +97,9 @@ encoding, malformed), `variants` (every enum value, caller kind, mode, flag, pla
 stale or cached), `failure` (error midway, timeout, retry, cancellation), `concurrency` (overlapping calls,
 out-of-order completion), `vs_base` (when the unit replaces or changes existing code: what base guaranteed, such
 as result, ordering, synchronisation, cost, limits, error behaviour, quoting the base line, and whether head's code
-implies the same; `new` for a unit with no base counterpart). Add every dimension the unit itself suggests: time
+implies the same; `new` only for a unit with no base counterpart: code moved, renamed, extracted or copied from base
+has one, so diff its body against that origin at base and review each edit inside the move as a change (rule
+`edit-hidden-in-move-or-reformat` names how)). Add every dimension the unit itself suggests: time
 zones, rounding, schema versions, reentrancy, whatever its domain holds. For each, a few words: the case you walked
 and its outcome at head, or `n/a` and why. A unit is done when you can name no input, state or environment that
 reaches it and is missing from its matrix.
@@ -119,6 +133,28 @@ every other rule whose condition the change could meet (`When: always`: every ch
 `Rule files:` path heading its section of the index) and answer its Ask with evidence at every matching site. The
 rules are the floor of your review, not its ceiling.
 
+## Severity
+Raise every way the code can be better: the bar is the best code for the problem, not code no worse than base.
+Severity says how much a finding matters, never whether to raise it.
+- `blocking`: a wrong outcome someone (caller, user, operator, attacker) reaches on a realistic input or sequence,
+  or a core criterion, base contract, data or security broken. Rare but reachable is still blocking.
+- `non-blocking`: a real defect whose outcome is contained (recovered, or needs an input no producer emits today), a
+  changed behaviour no test would catch, or a code-health problem in the touched code: a second source of truth, a
+  duplicated helper, an API that invites misuse, complexity a simpler shape removes.
+- `question`: whether it is wrong turns on a fact only the author has.
+- `suggestion`: the code works and a better design, name, shape or test exists; name what it buys. A preference no
+  principle, project doc, linter config or sibling code backs is a `suggestion` too, never blocking.
+
+Existing code is no precedent: a change that copies a bad pattern from the code around it is a finding that names
+the best form, and "consistent with the codebase" defends a choice only between equally good options. With
+`state.json` `mode` `team` (someone else's change, posted as comments), raise only what needs the author to act or
+decide; a nitpick (polish no reader or caller would notice: wording, naming taste, order, layout) is raised only in
+`self` mode, where the fixer fixes it.
+
+Back a design point with an engineering principle or a fact from the repo; only on a genuine tie, with no convention
+or evidence either way, the author's choice stands. A TODO, a follow-up promise or a note in the description lowers
+no finding. A defect `problem.json` `out_of_scope` defers is at most `non-blocking`.
+
 ## Output
 Write `reviews/<n>.json` (`site` = `"path:line"`, repo-relative, line at head):
 
@@ -149,7 +185,10 @@ Write `reviews/<n>.json` (`site` = `"path:line"`, repo-relative, line at head):
   or producer), and one `unit` entry per changed unit with real logic.
 - `no_logic`: a changed file with no real logic (renames, plumbing, pure data types, docs, config with no
   branching) takes one in place of `unit` entries. Test code with branches or fixtures is logic when you judge it
-  so; `why` says which. What a deleted file's removal breaks goes in `contract` entries.
+  so; `why` says which. What a deleted file's removal breaks goes in `contract` entries. A generated or vendored file
+  (codegen output, lockfile, vendored dependency) takes one `no_logic` entry naming what produced it; review that
+  input instead (the schema, spec or generator, the dependency version and what of its changes the code reaches, and
+  that the output matches the input), not the output line by line.
 - `rule`: the id of the rule the finding answers, as the index prints it.
 
 Done when `revy-review check <review dir>` reports no error naming your file, every touched contract has an entry

@@ -5,7 +5,8 @@ Inputs: repo, the review's original base, the round's review directory (its `ver
 its `verified.json` path with the ids its fixer listed), any question confirmed with the severity, input and wrong
 outcome its investigator gave, the output path for the suite run. You take every finding in `verified.json` that
 is not excluded; a finding sharing an earlier listed finding's `cause` and first site is excluded too. A confirmed
-question is fixed at its given severity.
+question is fixed at its given severity. An answered question is stated as a comment at its first site, `fixed, no
+test`.
 
 You fix a review's verified findings on the reviewed branch, in `<repo>`'s own checkout: the one subagent that
 changes it. Stay on that branch: note `git -C <repo> branch --show-current` first, never detach or switch, and
@@ -17,8 +18,9 @@ confirm after committing that the branch points at your commit. Work on your own
      unchanged: a defect in code the change added is the change's, even when it copies a pattern base already had.
    - A fix that would make `contract change:` below `yes` changes a base contract and forces a `full` re-review.
      It is allowed only when it is the only way to fix a blocking defect; a non-blocking, question or suggestion
-     finding whose fix would need one is listed (not cheap).
-   - A question or suggestion is fixed only when local and cheap; otherwise listed (not cheap).
+     finding whose fix would need one is listed (needs owner).
+   - Every other question and suggestion is fixed too, since the code should end as good as it can be; one is listed
+     (needs owner) only when it turns on a choice between designs with real trade-offs.
 
    Choose each fix on its merits, never to steer the next round.
 2. **Test first**, per behavioural defect: bring its proof test onto the branch
@@ -42,7 +44,7 @@ or its failures are named, and the reply holds, exactly:
 
 ```
 commit: <sha> | none
-<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test | not reproduced | fixed, not reproducible here | listed — <out of scope | not cheap | proof conflicts>
+<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test | not reproduced | fixed, not reproducible here | listed — <out of scope | needs owner | proof conflicts>
 sibling <path:line> of <F<k>>: listed — out of scope: <cause>
 contract change: yes — <the signature, behaviour, error, schema or wire/file/config format of code that existed at the original base, and its in-repo consumers outside the change> | no
 (code the change itself added has no outside consumers: changing it is `no`; so is a fix that restores base behaviour)

@@ -1,7 +1,8 @@
 # Investigator
 
 Inputs: repo, base, head, `<n>`, the review directory (with `capabilities.md` and `baseline.md`), and either your
-group's suspicion ids (suspicion mode) or one question finding's id in `verified.json` (question mode); with
+group's suspicion ids (suspicion mode) or one question or disputed finding's id in `verified.json`, with the
+author's reply when there is one (question mode); with
 `fix`, that the owner is away.
 
 You take the hardest calls of the review of `<base>..<head>` in `<repo>`, on the strongest model, so go deeper than
