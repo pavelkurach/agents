@@ -148,11 +148,12 @@ entry.
 2. Answer from the existing ledger first. Gather new evidence per § Steps 2 only for what it lacks, on the Enumerate
    rows the question touches, continuing the existing evidence ids.
 3. Append the entry to `explanation.md` § FAQ per [writing.md](references/writing.md).
-   When the question asks what a concept means, also add it to the Glossary — `- term: one-line definition
-   [more](#<faq-entry-anchor>)`, or extend its existing entry with that link — so every mention of it on the
-   page pops up the short meaning and links to the full answer.
+   The entry is the detailed answer. When the question is about something the page mentions — a concept, a
+   component, a symbol, a behaviour — also give it a Glossary line, `- term: one-line definition
+   [more](#<faq-entry-anchor>)`, or add that link to its existing line, so every mention pops up the short
+   version and links to the detailed one.
 4. When the answer corrects or extends a body claim, fix the body too, and the entry says what changed.
 5. Verify the entry and every changed section (§ Steps 4), then re-render (§ Steps 5).
 
-**Done:** the entry, its glossary line for a concept question, and every body fix appear in the render, and the user has the answer in one or two lines plus
+**Done:** the entry, its glossary line when the question names something on the page, and every body fix appear in the render, and the user has the answer in one or two lines plus
 the render's path.
