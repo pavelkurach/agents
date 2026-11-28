@@ -62,8 +62,9 @@ Prove the seam, at the smallest cost that proves it:
 - **Reaches the code** — a passing test that already exercises this code through the seam is the proof; cite it.
   Otherwise run a probe through the seam.
 - **Guards the constraint** — for each constraint the plan exists to protect, show a test at the seam goes red
-  on a build that violates it: a throwaway probe in `scratch/`, the smallest that shows it, never the full
-  implementation. A seam that stays green against the violation does not guard it.
+  on a build that violates it: in a probe worktree under `scratch/`, a throwaway prototype of just enough of the
+  change for the test to run, then the same prototype with the constraint broken — the smallest that shows it,
+  never the full implementation. A seam that stays green against the violation does not guard it.
 
 Record each run as evidence.
 
@@ -122,7 +123,7 @@ The plan ships as a graph of independently mergeable slices.
 Each slice carries: a plain-English name saying what it delivers for a caller, files, `needs` (real ordering edges, including "its
 verify needs that slice's harness"), its verify, its mergeability label, and the exact
 signatures it consumes and provides (named, defined once in the plan's Changes section), and the binding
-constraints it must keep.
+constraints it must keep. Each field holding two or more items is a list, one item per line.
 
 Checks before the draft is done:
 - every `consumes` is `provides`d by a slice reachable through `needs`

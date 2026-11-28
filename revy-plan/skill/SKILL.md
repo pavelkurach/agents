@@ -20,6 +20,10 @@ paths of the files to read, the repo root, the capabilities, an output path — 
 result, how it was verified, risks, open questions. Tool output stays inside the subagent. Run independent
 subagents together.
 
+When nobody can answer — a subagent run, an unattended session — every question the steps put to the user is
+answered by your recommended default instead: log the question and default in `log.md`, and list each one in
+the plan's accepted unknowns as an assumption the user has not confirmed.
+
 ## Files
 
 Plan directory: `~/.revy-plan/plans/<slug>/`.
@@ -123,8 +127,8 @@ plan directory. Tell it `plan.md` is the content, verbatim:
 it renders every item and every diagram edge as written, and `presentation.md` decides only the look. When the
 skill is missing or fails, report the error and ask the user for another.
 
-**Done:** every `plan.md` item and diagram edge appears in the render, and the user has its path plus the plan's blind spot —
-the one decision no test can check, or what checks every decision when there is none.
+**Done:** every `plan.md` item and diagram edge appears in the render, and the user has its path plus the plan's
+`Blind spot:` line from Risks.
 
 ## Follow-ups
 
@@ -146,7 +150,8 @@ When the user asks a question about the presented plan, answer it inside the pla
 Every change after the first review — a review fix, user feedback, a later revision — is a patch to `plan.md`.
 Log each one in `Patches`: what changed, why, which sections it touches, the re-review it got.
 
-Re-review by impact, scoped to what moved. A patch spanning rows takes the highest.
+Re-review by impact, scoped to what moved. A patch spanning rows takes the highest; a batch of review fixes is judged as one patch, by the
+highest row any fix in it reaches.
 
 | Patch | Re-review |
 |---|---|
