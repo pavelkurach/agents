@@ -16,6 +16,8 @@ One table row per decision. A decision needs at least two real alternatives; a s
 - The bar: types carry the invariants and parse at the boundary; the domain's words are the code's words; each
   rule lives in one place; reuse an existing seam, type, or module before adding one. A decision that misses the
   bar says why in its cost cell.
+- Solve the problem in `Problem`, now: generality, options, and extension points no requirement needs are cut; a
+  decision that adds one names the requirement that needs it.
 - Improving adjacent code is a scope change: it needs a stated non-goal or an explicit scope line.
 - A decision that contradicts an ADR or documented convention says so in its row.
 
@@ -114,6 +116,16 @@ The plan ships as a graph of independently mergeable slices.
   has nowhere else to go.
 - **Smallest atomic**: split only where a reviewer could reject one slice and approve its neighbour; after each
   merge the tree is shippable.
+- **Size**: one concern a reviewer holds in one sitting — about 100 changed lines is typical, about 1000 is too
+  large, and files count too (200 lines across 50 files is too large). Between two cuts, take the smaller.
+  Deleting whole files and output of a trusted automated refactoring tool are exempt, each its own slice.
+- **Cuts**, preferred in order: vertical, one caller-visible behavior per slice; by owner, files needing
+  different reviewers (schema, config or flag, code) each in their own slice; horizontal, only for a contract
+  several slices share, defined once; a layer × feature grid when both repeat, each cell a slice. A new API,
+  type, or flag lands in the slice with its first real caller.
+- **Refactor apart**: a move, rename, extraction, or reformat a behavior change needs ships as its own
+  `backward-compatible` slice ahead of it, with no behavior change; a local rename inside code the slice already
+  edits stays. When the code to refactor is untested, the slice before it adds tests for its current behavior.
 - **Mergeability label**: `backward-compatible` · `feature-flag <name>` · `scaffolding (consumed by <slice>)` ·
   `breaking — <what changes for whom>`.
 - **Data migrations** are their own slice, compatible both ways, ahead of their consumer: expand → migrate →
@@ -129,3 +141,6 @@ Checks before the draft is done:
 - every `consumes` is `provides`d by a slice reachable through `needs`
 - every criterion is satisfied by exactly one slice
 - every changed file appears in some slice's files; slices sharing a file are ordered or re-cut
+- every `provides` is consumed by a later slice or is user-visible
+- no slice mixes a behavior change with a move, rename, or reformat of other code
+- every slice is within the size guide, or says why it cannot be cut smaller

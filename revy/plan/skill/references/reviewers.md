@@ -14,12 +14,12 @@ Dispatch a lens when the plan meets its condition. Size and shape reviewers to t
 | Lens | Dispatch when the plan | Hunts for |
 |---|---|---|
 | `spec` | implements a request written by a person | a requirement readable two ways, an edge case nobody decided, a criterion that does not pin the request, a gap between the request and the plan |
-| `consistency` | has more than one slice or decision | contradictions between goal, behavior, decisions, contracts, slices, and criteria; a decision no slice delivers; a slice that delivers nothing; an invariant in the Owner's view that no slice or test keeps |
+| `consistency` | has more than one slice or decision | contradictions between goal, behavior, decisions, contracts, slices, and criteria; a decision no slice delivers; a slice that delivers nothing; an invariant in the Owner's view that no slice or test keeps; a slice over the size guide or mixing a refactor with behavior; a symbol provided that no slice consumes; a slice whose tests sit in a later slice |
 | `impact` | changes existing code | a caller or consumer the evidence missed — re-enumerate references on the live tree for every changed symbol and count them, flagging drift since the snapshot; confirm or contest every `unaffected` and `n/a` lane with its own evidence |
 | `failure` | adds I/O, mutation, shared state, async, retries, or a multi-step operation | a failure path without handling, a partial failure leaving state half-written, a missing compensation, a race, an ordering assumption |
 | `data` | touches stored data, schemas, file or wire formats, flags, or the deploy | old code reading new data and the reverse, rollback, migration lock time, rerun after partial failure, deploy order |
 | `tests` | has acceptance criteria | a criterion that cannot fail, a verify that passes with the work absent, a seam that misses a violating build, a new harness where the project's own would do; a test that protects nothing the rest of the set does not, a test added for coverage alone, a new test where an existing one could change, a test hard to read |
-| `design` | makes decisions with real alternatives | a smaller change with most of the value, a strawmanned rejection, an unpriced one-way decision, types that admit illegal states, a duplicated rule |
+| `design` | makes decisions with real alternatives | a smaller change with most of the value, a strawmanned rejection, an unpriced one-way decision, types that admit illegal states, a duplicated rule, generality no requirement asks for |
 | `clarity` | will be read by a person | an id or slug the reader must decode, jargon left undefined, a line the reader does not need, a paragraph that should be a list or diagram, a fact said twice |
 | `security` | crosses a trust boundary — input parsing, auth, secrets, permissions | input trusted before parsing, an authorization gap, a secret exposed in logs or errors |
 
