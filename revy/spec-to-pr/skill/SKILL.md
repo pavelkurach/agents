@@ -83,8 +83,8 @@ When the invoker asks for changes to the open PR, with their comments:
    applies them, reaches **green**, commits, and returns as in step 1. Per comment: one that asks what code
    means gets clearer code or a why-comment, not a reply; an unclear one comes back as a question; one that
    conflicts with the spec or a fact it can show is not applied: it returns the comment, its evidence and the
-   trade-off, and the invoker decides. Reply text, when asked for, states the reasoning and the trade-off, never
-   the reviewer's motive.
+   trade-off, and the invoker decides. Reply text, when asked for, is a Conventional Comment
+   (`<label> [decorations]: <subject>`) stating the reasoning and the trade-off.
 2. Step 2, with target `<branch head before the change>..HEAD`.
 3. A fresh PR opener compares the PR's title and body to the new diff as in step 3, runs `git push` to the same
    branch, so the same PR updates, and returns its URL.

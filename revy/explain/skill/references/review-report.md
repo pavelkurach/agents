@@ -13,7 +13,7 @@ head — per `common/evidence.md` § Worktrees, a PR head per evidence.md § Wor
 
 | Enumerate | Scope |
 |---|---|
-| Findings | every finding in the report, in report order — its id, severity, site, and claim, verbatim |
+| Findings | every finding in the report, in report order — its id, label and decorations, site, and claim, verbatim |
 | Sites | the code each finding cites, at the reviewed revision |
 | Flows | the flow each finding runs through, trigger to failure — its entry points, actors, stages, and branches per how-it-works.md § Enumerate |
 | Triggers | the input or sequence that makes each finding bite, as the report states it; reproduced when runnable |
@@ -23,9 +23,10 @@ head — per `common/evidence.md` § Worktrees, a PR head per evidence.md § Wor
 
 ## Body
 
-1. **At a glance** — a `Must act: <n>` line counting the blocking and non-blocking findings, then a table:
-   finding, severity, site, what breaks in one clause, sorted blocking, non-blocking, question, suggestion. The
-   Map marks where each finding sits.
+1. **At a glance** — a count line, `Blocking: <n> · Non-blocking: <n>`, then a table: finding, its Conventional
+   Comments label and decorations as the report gives them (`issue (blocking)`, `suggestion (non-blocking)`, …),
+   site, what breaks in one clause; `(blocking)` rows first, then `(non-blocking)`, then the rest. The Map marks
+   where each finding sits.
 2. **Per finding**, in report order, each under a heading `### <finding id> — <title>`, so every mention of the
    id links to it:
    - the finding, quoted;
