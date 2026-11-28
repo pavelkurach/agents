@@ -84,6 +84,11 @@ files view instead (GitHub `/pull/12/files`, GitLab `/-/merge_requests/12/diffs`
 base lines (`-L40-L41 — `, for what was removed); head and base notes mix freely, and each range note is a chunk.
 Warns: a note naming lines its side's hunks lack, a range spanning two hunks makes no chunk, a malformed `@@` header
 (the block is then a plain diff), and a hunk whose line counts disagree with its header.
+With the page script each located diff has a Unified | Side by side toggle: side by side (old on the left, new on
+the right, each with its own numbers; a changed run paired row by row with hatched filler where the counts differ;
+hunk headers across both) is the default where the figure is at least 900 px wide, unified below that, and the
+reader's choice is remembered for every diff. Notes and chunks work in both views (`-L` on the left, `L` on the
+right). Without the script the page shows unified.
 
 **Comma runs.** Three or more comma-joined items that are each a path or code span, optionally with a parenthetical
 (`` `src/a.rs` (`parse`), `src/b.rs` (usage), `src/c.rs` ``), are shown one per line under the text before them, every
@@ -108,6 +113,11 @@ finds its files inside the repository.
 **The ledger.** `--evidence` lines are linted by ledger rules: comma runs stay inline, a bare citation that is one
 place is one span, and whatever the ledger itself is warned about is printed after the document's warnings as
 `evidence: …` under a count.
+
+**Glossary links.** A definition may end with a link, `- circuit breaker: rejects calls after failures [more](#faq)`:
+every mention of the term then links there, and its popup shows the definition with the link working. Multi-word
+terms and their plurals match in prose, tables, component text and diagram nodes; never in headings or inside a
+longer code span.
 
 **References.** Every reference is a link with a popup on hover or keyboard focus (one popup system; Esc closes):
 - `[Flows](#flows)` to a section, FAQ entry, footnote or definition previews its target (title and first line) and

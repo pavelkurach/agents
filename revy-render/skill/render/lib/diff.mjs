@@ -73,3 +73,35 @@ export const rowOf = (diff, side, n) => diff.rows.findIndex((r) => r.kind !== 'h
 
 /** `[[40, 46], [94, 94]]` -> `40-46, 94` */
 export const spanText = (spans) => spans.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ');
+
+/**
+ * The side-by-side layout of a diff: each hunk's header, then its rows paired across base (left) and head (right).
+ * Context sits on both sides; a run of changes pairs its removed and added lines row by row, `undefined` filling the
+ * shorter side. Rows are indexes into `diff.rows`.
+ * @param {Diff} diff
+ * @returns {{ header: number, pairs: { left: number | undefined, right: number | undefined }[] }[]}
+ */
+export function splitPairs(diff) {
+  const hunks = [];
+  let dels = [];
+  let adds = [];
+  const flush = () => {
+    const n = Math.max(dels.length, adds.length);
+    hunks.at(-1).pairs.push(...Array.from({ length: n }, (_, k) => ({ left: dels[k], right: adds[k] })));
+    dels = [];
+    adds = [];
+  };
+  diff.rows.forEach((r, i) => {
+    if (r.kind === 'hunk') {
+      if (hunks.length) flush();
+      hunks.push({ header: i, pairs: [] });
+    } else if (r.kind === 'del') dels.push(i);
+    else if (r.kind === 'add') adds.push(i);
+    else {
+      flush();
+      hunks.at(-1).pairs.push({ left: i, right: i });
+    }
+  });
+  if (hunks.length) flush();
+  return hunks;
+}

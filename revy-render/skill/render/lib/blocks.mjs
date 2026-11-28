@@ -140,7 +140,7 @@ function notesAfter(tokens, i) {
 /**
  * The chunks notes mark: a note whose lines make one span of rows (`span`, from its frame) covers those rows as a
  * chunk. A chunk overlapping an earlier one stays a plain note; a chunk touching the one before it takes the other tint.
- * @param {{ line: number, span: { first: number, last: number, label: string, name: string } | undefined }[]} notes
+ * @param {{ line: number, span: { first: number, last: number, side: 'head' | 'base', label: string, name: string } | undefined }[]} notes
  * @param {string} kind `snippet` or `diff`, for the report
  * @returns {{ chunks: { note: number, first: number, last: number, name: string, alt: boolean }[], warnings: { text: string, line: number }[] }}
  */
@@ -255,7 +255,7 @@ export function snippetNotes(tokens, Token) {
       inline.children.unshift(html(Token, href ? `<a class="ln" href="#${href}">${key}</a> ` : `<span class="ln">${key}</span> `));
       const [[a, b]] = ranges;
       const rows = ranges.length === 1 && a < b ? frame.rows(side, a, b) : undefined;
-      const span = rows && { first: rows[0], last: rows[1], label: `${sign}L${a}-L${b}`, name: `${side === 'base' ? 'Base lines' : 'Lines'} ${a}–${b}` };
+      const span = rows && { first: rows[0], last: rows[1], side, label: `${sign}L${a}-L${b}`, name: `${side === 'base' ? 'Base lines' : 'Lines'} ${a}–${b}` };
       const attrs = [['data-lines', ranges.map(([x, y]) => (x === y ? `${x}` : `${x}-${y}`)).join(',')], ...(side === 'base' ? [['data-side', 'base']] : [])];
       return { line, span, attrs };
     };

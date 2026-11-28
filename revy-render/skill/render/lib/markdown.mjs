@@ -11,6 +11,7 @@ import { commaLists } from './lists.mjs';
 import { markChildren } from './marks.mjs';
 import { markerOf, nearMarkerOf, statusOf } from './markers.mjs';
 import { diffRowId } from './blocks.mjs';
+import { splitPairs } from './diff.mjs';
 import { classifySpan, locationOf, pathOfSpan, resolveSpan } from './paths.mjs';
 import { prFilesUrl } from './refs.mjs';
 
@@ -328,7 +329,38 @@ function diffFigure({ id, at, diff, lang, chunks }, env, where) {
     : citation(at, env, where);
   const caption = [cite, at.rest && ctx.componentIo(where).inline(at.rest)].filter(Boolean).join(' ');
   const label = `<span class="lang">${escapeHtml(known ? lang : 'diff')}</span>`;
-  return `<figure class="figure codefig snippet diff wide" id="${id}"><figcaption>${caption}</figcaption><div class="scroll wide codeblock" style="--gut:${2 * width + 3}ch">${label}${open}${wrapChunks(rows, chunks)}${close}</div></figure>\n`;
+  const textOf = new Map(diff.rows.flatMap((r, i) => (r.kind === 'hunk' ? [] : [i])).map((i, k) => [i, texts[k]]));
+  const split = splitView(id, diff, textOf, chunks, pad, open.replace(/<code>$/, ''));
+  return `<figure class="figure codefig snippet diff wide" id="${id}"><figcaption>${caption}</figcaption><div class="scroll wide codeblock" style="--gut:${2 * width + 3}ch">${label}${open}${wrapChunks(rows, chunks)}${close}</div>`
+    + `<div class="codeblock diff-split" style="--gut:${width + 2}ch">${label}${split}</div></figure>\n`;
+}
+
+/**
+ * The side-by-side view of a located diff: per hunk, its header across both sides, then the base lines on the left
+ * and the head lines on the right, row-aligned with blank fillers, each side with its own gutter and its own chunks.
+ * Its lines' ids end in `s` so the unified view's stay unique.
+ */
+function splitView(id, diff, textOf, chunks, pad, pre) {
+  const SIGN = { add: '+', del: '−', context: ' ' };
+  const side = (pairs, key, num) => {
+    const rows = pairs.map((p) => p[key]);
+    const lines = rows.map((i) => {
+      if (i === undefined) return '<span class="line diff-filler" aria-hidden="true"></span>';
+      const r = diff.rows[i];
+      const n = r[num];
+      const cls = r.kind === 'context' ? 'line' : `line diff-${r.kind}`;
+      const ref = num === 'base' ? `${id}-B${n}s` : `${id}-L${n}s`;
+      return `<span class="${cls}" id="${ref}" data-${num === 'base' ? 'base' : 'line'}="${n}" data-gutter="${pad(n)} ${SIGN[r.kind]}">${textOf.get(i)}</span>`;
+    });
+    const at = (row) => rows.findIndex((i) => i !== undefined && i >= row);
+    const last = (row) => rows.findLastIndex((i) => i !== undefined && i <= row);
+    const mine = chunks.filter((c) => c.side === num && at(c.first) >= 0 && rows.includes(c.first))
+      .map((c) => ({ ...c, first: at(c.first), last: last(c.last) }));
+    return wrapChunks(lines, mine);
+  };
+  return splitPairs(diff).map(({ header, pairs }) => `<div class="split-hunk">${escapeHtml(diff.rows[header].text)}</div>`
+    + `<div class="split-pair"><div class="split-side split-base">${pre}<code>${side(pairs, 'left', 'base')}</code></pre></div>`
+    + `<div class="split-side split-head">${pre}<code>${side(pairs, 'right', 'head')}</code></pre></div></div>`).join('');
 }
 
 const shownPath = (span) => `${FILE_ICON}<code>${escapeHtml(span).replace(/(::|\/)(?=.)/g, '$1<wbr>')}</code>`;

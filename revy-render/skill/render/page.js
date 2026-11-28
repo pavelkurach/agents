@@ -121,11 +121,17 @@
       // A term or evidence chip shows its definition or ledger entry as written, its code still code; the text tip
       // stands in when the page has no such entry.
       const entry = el.matches('a.term, a.ev, a.node-term') && document.getElementById(decodeURIComponent(el.getAttribute('href').slice(1)));
-      const body = entry && (entry.querySelector(':scope > dd') ?? (entry.matches('li') ? entry : null));
+      // A term whose definition links elsewhere (`[more](#faq)`) points there, so its glossary entry is found by its
+      // definition, which is the term's text tip.
+      const definition = el.matches('a.term, a.node-term') && [...document.querySelectorAll('dl.glossary dd')]
+        .find((dd) => dd.textContent.replace(/\s+/g, ' ').trim() === el.dataset.tip);
+      const body = (entry && entry.querySelector(':scope > dd')) || definition || (entry && entry.matches('li') ? entry : null);
       if (!note && body) {
         const copy = body.cloneNode(true);
         copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
         tip.replaceChildren(...copy.childNodes);
+        // A popup holding a link stays open while the pointer moves into it, so the link can be followed.
+        tip.classList.toggle('tip-note', Boolean(tip.querySelector('a[href]')));
         el.setAttribute('aria-describedby', tip.id);
         return;
       }
@@ -286,13 +292,64 @@
         const set = (on) => {
           li.classList.toggle('is-lit', on);
           const side = li.dataset.side === 'base' ? 'data-base' : 'data-line';
-          lines.forEach((n) => fig.querySelector(`.line[${side}="${n}"]`)?.classList.toggle('is-lit', on));
+          lines.forEach((n) => fig.querySelectorAll(`.line[${side}="${n}"]`).forEach((l) => l.classList.toggle('is-lit', on)));
         };
         li.addEventListener('mouseenter', () => set(true));
         li.addEventListener('mouseleave', () => set(false));
         li.addEventListener('focusin', () => set(true));
         li.addEventListener('focusout', () => set(false));
       });
+    });
+  }
+
+  /**
+   * A located diff reads unified or side by side: side by side where the figure is wide enough, unified below that,
+   * and the reader's last choice everywhere once made. Without the script the page shows unified.
+   */
+  function diffViews() {
+    const KEY = 'revy-diff-view';
+    const WIDE = 900;
+    const figs = [...document.querySelectorAll('figure.diff')];
+    const stored = () => {
+      try {
+        const v = localStorage.getItem(KEY);
+        return v === 'split' || v === 'unified' ? v : null;
+      } catch {
+        return null;
+      }
+    };
+    const apply = (fig, split) => {
+      fig.classList.toggle('is-split', split);
+      fig.querySelectorAll('.diff-views button').forEach((b, k) => b.setAttribute('aria-pressed', String((k === 1) === split)));
+      // Note keys point at the lines of the view on show; the side-by-side lines' ids end in `s`.
+      document.querySelectorAll(`.snippet-notes[data-snippet="${fig.id}"] a.ln`).forEach((a) => {
+        const href = a.getAttribute('href').replace(/s$/, '');
+        a.setAttribute('href', split ? `${href}s` : href);
+      });
+    };
+    figs.forEach((fig) => {
+      const bar = document.createElement('div');
+      bar.className = 'diff-views';
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', 'Diff view');
+      ['Unified', 'Side by side'].forEach((label, k) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          try { localStorage.setItem(KEY, k ? 'split' : 'unified'); } catch { /* storage blocked: the choice lasts this visit */ }
+          figs.forEach((f) => apply(f, k === 1));
+        });
+        bar.append(b);
+      });
+      fig.insertBefore(bar, fig.querySelector('.codeblock'));
+      // The two sides of a pair scroll sideways together, so paired lines stay side by side.
+      fig.querySelectorAll('.split-pair').forEach((pair) => {
+        const sides = [...pair.children];
+        sides.forEach((a) => a.addEventListener('scroll', () => sides.forEach((b) => { if (b !== a && b.scrollLeft !== a.scrollLeft) b.scrollLeft = a.scrollLeft; }), { passive: true }));
+      });
+      const choice = stored();
+      apply(fig, choice ? choice === 'split' : fig.getBoundingClientRect().width >= WIDE);
     });
   }
 
@@ -842,6 +899,7 @@
     tips();
     openTargets();
     snippetNotes();
+    diffViews();
     tableColumns();
     tracing();
     legendFilters();

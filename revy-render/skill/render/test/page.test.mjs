@@ -25,6 +25,9 @@ async function open(md, opts) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 2000 });
   await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
+  // file:// pages share one storage, so a choice remembered by one test must not leak into the next.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'load' });
   return page;
 }
 const tip = (page) => page.$eval('#revy-tip', (t) => (t.hidden ? null : t.textContent));
@@ -108,13 +111,13 @@ test('focusing a diff chunk on base lines pops up its note', inChrome, async () 
 test('hovering a base-side note lights its base lines', inChrome, async () => {
   const page = await open(DIFF);
   await page.hover('li[data-side="base"]');
-  assert.deepEqual(await page.$$eval('.line.is-lit', (ls) => ls.map((l) => l.id)), ['snip-3-B1', 'snip-3-L2']);
+  assert.deepEqual(await page.$$eval('.codeblock:not(.diff-split) .line.is-lit', (ls) => ls.map((l) => l.id)), ['snip-3-B1', 'snip-3-L2']);
 });
 
 test('hovering a head-side note on a diff lights its head line', inChrome, async () => {
   const page = await open(DIFF);
   await page.hover('li:not([data-side])');
-  assert.deepEqual(await page.$$eval('.line.is-lit', (ls) => ls.map((l) => l.id)), ['snip-3-L1']);
+  assert.deepEqual(await page.$$eval('.codeblock:not(.diff-split) .line.is-lit', (ls) => ls.map((l) => l.id)), ['snip-3-L1']);
 });
 
 const TABLE = '# T\n\n| File | What changes |\n| --- | --- |\n| `src/a.rs` | the retry loop that wraps the store call and doubles its delay after every failed attempt |\n';
@@ -194,4 +197,47 @@ test('hovering a diagram node naming a term shows the term definition, as in pro
   const page = await open(TERM_NODE);
   await page.hover('a.node-link.node-term');
   assert.equal(await page.$eval('#revy-tip', (t) => t.textContent), 'the one call let through, see Journey');
+});
+
+const DIFF2 = '# T\n\n## Change\n\n```diff src/a.rs\n@@ -1,2 +1,2 @@\n-let a = 1;\n+let a = one();\n keep();\n```\n\n- -L1-L2 — the old line and what stayed\n\n## Notes\n\nx\n';
+
+test('a located diff offers unified and side-by-side views', inChrome, async () => {
+  const page = await open(DIFF2);
+  assert.deepEqual(await page.$$eval('.diff-views button', (bs) => bs.map((b) => b.textContent)), ['Unified', 'Side by side']);
+});
+
+test('a located diff shows side by side on a wide page', inChrome, async () => {
+  const page = await open(DIFF2);
+  assert.equal(await page.$eval('figure.diff', (f) => f.classList.contains('is-split')), true);
+});
+
+test('a located diff shows unified on a narrow page', inChrome, async () => {
+  const page = await open(DIFF2);
+  await page.setViewport({ width: 700, height: 900 });
+  await page.reload({ waitUntil: 'load' });
+  assert.equal(await page.$eval('figure.diff', (f) => f.classList.contains('is-split')), false);
+});
+
+test('the chosen diff view is remembered after a reload', inChrome, async () => {
+  const page = await open(DIFF2);
+  await page.click('.diff-views button:first-child');
+  await page.reload({ waitUntil: 'load' });
+  assert.equal(await page.$eval('figure.diff', (f) => f.classList.contains('is-split')), false);
+});
+
+test('hovering a base note lights its lines on the old side of the side-by-side view', inChrome, async () => {
+  const page = await open(DIFF2);
+  await page.hover('li[data-side="base"]');
+  assert.deepEqual(await page.$$eval('.diff-split .line.is-lit', (ls) => ls.map((l) => l.id)), ['snip-5-B1s', 'snip-5-B2s']);
+});
+
+test('a note key links the side-by-side line while that view shows', inChrome, async () => {
+  const page = await open(DIFF2);
+  assert.equal(await page.$eval('li[data-side="base"] a.ln', (a) => a.getAttribute('href')), '#snip-5-B1s');
+});
+
+test('a term whose definition links elsewhere shows that link, working, in its popup', inChrome, async () => {
+  const page = await open('# T\n\nThe circuit breaker opens.\n\n## FAQ\n\n### What is a circuit breaker?\n\nA counter.\n\n## Glossary\n\n- circuit breaker: rejects calls after failures [more](#what-is-a-circuit-breaker)\n');
+  await page.hover('a.term');
+  assert.equal(await page.$eval('#revy-tip', (t) => t.querySelector('a')?.getAttribute('href')), '#what-is-a-circuit-breaker');
 });

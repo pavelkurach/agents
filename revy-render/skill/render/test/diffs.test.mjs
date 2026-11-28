@@ -60,7 +60,8 @@ test('a base note names its side and links its first base line', async () => {
 
 test('head and base notes on one hunk make separate chunks that alternate where they touch', async () => {
   const { html } = await render(`# T\n\n${DIFF}\n- -L39-L40 — the old setup\n- L41-L42 — the new setup\n- L43-L44 — the new guards\n`);
-  assert.deepEqual([...body(html).matchAll(/<span class="(chunk[^"]*)"[^>]*aria-label="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['chunk Base lines 39–40', 'chunk alt Lines 41–42', 'chunk Lines 43–44']);
+  const unified = body(html).split('diff-split')[0];
+  assert.deepEqual([...unified.matchAll(/<span class="(chunk[^"]*)"[^>]*aria-label="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ['chunk Base lines 39–40', 'chunk alt Lines 41–42', 'chunk Lines 43–44']);
 });
 
 test('lines outside every noted chunk of a diff stay plain', async () => {
@@ -114,4 +115,41 @@ test('a PR in a located diff info links to the merge request diffs on GitLab', a
 test('a diff fence without a path stays a plain diff', async () => {
   const { html } = await render(`# T\n\n\`\`\`diff\n${HUNK}\`\`\`\n`);
   assert.equal(body(html).includes('data-gutter'), false);
+});
+
+/** The base or head pane's lines of the side-by-side view, as their line numbers, `f` for a filler row. */
+const pane = (html, side) => [...new RegExp(`<div class="split-side split-${side}">(.*?)</div>`, 's').exec(html)[1]
+  .matchAll(/<span class="line[^"]*"[^>]*?(?:data-(?:base|line)="(\d+)"|aria-hidden="true")/g)].map((m) => m[1] ?? 'f');
+
+test('the side-by-side view pairs a changed run row by row with fillers on the shorter side', async () => {
+  const { html } = await render(`# T\n\n${DIFF}`);
+  assert.deepEqual([pane(html, 'base'), pane(html, 'head')], [['38', '39', '40', 'f', 'f', '41', '42'], ['40', '41', '42', '43', '44', '45', '46']]);
+});
+
+test('the side-by-side view gives each side its own numbers and signs', async () => {
+  const { html } = await render(`# T\n\n${DIFF}`);
+  assert.deepEqual(
+    [html.includes('<span class="line diff-del" id="snip-3-B39s" data-base="39" data-gutter="39 −">'), html.includes('<span class="line diff-add" id="snip-3-L43s" data-line="43" data-gutter="43 +">'), html.includes('<span class="line" id="snip-3-B38s" data-base="38" data-gutter="38  ">')],
+    [true, true, true],
+  );
+});
+
+test('the side-by-side view shows each hunk header across both sides', async () => {
+  const { html } = await render(`# T\n\n${DIFF}`);
+  assert.ok(html.includes('<div class="split-hunk">@@ -38,5 +40,7 @@ fn index(...)</div>'));
+});
+
+test('a base note is a chunk on the old side of the side-by-side view', async () => {
+  const { html } = await render(`# T\n\n${DIFF}\n- -L39-L40 — the old setup\n`);
+  assert.match(html, /<div class="split-side split-base">[^]*?<span class="chunk"[^>]*data-note="snip-3-n1"><span class="line diff-del" id="snip-3-B39s"/);
+});
+
+test('a head note is a chunk on the new side of the side-by-side view', async () => {
+  const { html } = await render(`# T\n\n${DIFF}\n- L43-L44 — the new guards\n`);
+  assert.match(html, /<div class="split-side split-head">[^]*?<span class="chunk"[^>]*data-note="snip-3-n1"><span class="line diff-add" id="snip-3-L43s"/);
+});
+
+test('a located diff is shown unified until the page script picks a view', async () => {
+  const { html } = await render(`# T\n\n${DIFF}`);
+  assert.ok(html.includes('<figure class="figure codefig snippet diff wide" id="snip-3">'));
 });

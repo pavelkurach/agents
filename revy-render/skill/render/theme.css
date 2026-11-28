@@ -766,6 +766,21 @@ details.entry:target, details.entry:has(:target) { border-color: var(--accent); 
 .diff .line.diff-del::before { color: var(--removed); opacity: 1; }
 .diff .line.diff-hunk { color: var(--muted); font-style: italic; }
 .diff .line.diff-hunk::before { content: ''; }
+/* Side by side: drawn beside the unified view and shown only once the page script picks it (unified without JS). */
+.diff:not(.is-split) > .diff-split, .diff.is-split > .codeblock:not(.diff-split) { display: none; }
+.diff-split { padding-bottom: .4rem; }
+.split-hunk { padding: .15rem 1.1rem; color: var(--muted); font: italic var(--t-xs)/1.6 var(--mono); background: var(--surface-2); border-block: 1px solid var(--line); }
+.split-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.split-side { min-width: 0; overflow-x: auto; }
+.split-side + .split-side { border-left: 1px solid var(--line); }
+.split-side pre { margin: 0; padding-block: .4rem; }
+.split-side .line::before { content: attr(data-gutter); width: var(--gut, 5ch); white-space: pre; }
+.split-side .line.diff-filler { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklch, var(--line) 45%, transparent) 6px 7px); }
+.split-side .line.diff-filler::before { content: ''; }
+.diff-views { display: flex; width: max-content; margin: 0 0 .4rem auto; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.diff-views button { padding: .1rem .55rem; border: 0; background: var(--surface); color: var(--muted); font: 600 var(--t-xs)/1.6 var(--sans); cursor: pointer; }
+.diff-views button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); }
+.diff-views button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* A noted chunk: tinted at rest so the reader sees what is explained; touching chunks alternate; lit on hover/focus. */
 .snippet .chunk { display: flex; flex-direction: column; margin: 0 -1.1rem; background: color-mix(in oklch, var(--accent-bg) 70%, transparent); box-shadow: inset 3px 0 0 color-mix(in oklch, var(--accent) 40%, transparent); outline: none; }
 .snippet .chunk.alt { background: color-mix(in oklch, var(--accent-bg) 40%, transparent); box-shadow: inset 3px 0 0 color-mix(in oklch, var(--accent) 70%, transparent), inset 0 1px 0 color-mix(in oklch, var(--accent) 30%, transparent); }

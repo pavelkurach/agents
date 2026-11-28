@@ -100,3 +100,46 @@ test('a term joined to another word by a hyphen is part of that word, not linked
   const { html } = await render(`# T\n\nThe rule-index and probe-based checks.${GLOSSARY}`);
   assert.ok(html.includes('<p>The rule-index and probe-based checks.</p>'));
 });
+
+const CB = '\n\n## FAQ\n\n### What is a circuit breaker?\n\nA counter that stops calls.\n\n## Glossary\n\n- circuit breaker: rejects calls after failures [more](#what-is-a-circuit-breaker)\n';
+const cbTerm = (text) => `<a class="term" href="#what-is-a-circuit-breaker" title="rejects calls after failures more">${text}</a>`;
+
+test('a glossary definition keeps its markdown link as a working link in the entry', async () => {
+  const { html } = await render(`# T\n\nA circuit breaker.${CB}`);
+  assert.ok(html.includes('<dd>rejects calls after failures <a href="#what-is-a-circuit-breaker">more</a></dd>'));
+});
+
+test('a multi-word term is linked in prose', async () => {
+  const { html } = await render(`# T\n\nThe circuit breaker opens.${CB}`);
+  assert.ok(html.includes(`<p>The ${cbTerm('circuit breaker')} opens.</p>`));
+});
+
+test('the plural of a multi-word term is linked', async () => {
+  const { html } = await render(`# T\n\nBoth circuit breakers open.${CB}`);
+  assert.ok(html.includes(`<p>Both ${cbTerm('circuit breakers')} open.</p>`));
+});
+
+test('a multi-word term is linked in a table cell', async () => {
+  const { html } = await render(`# T\n\n| what | why |\n| --- | --- |\n| guard | the circuit breaker |${CB}`);
+  assert.ok(html.includes(`<td>the ${cbTerm('circuit breaker')}</td>`));
+});
+
+test('a multi-word term is linked in component text', async () => {
+  const { html } = await render(`# T\n\n\`\`\`cards\ndecisions:\n  - question: Where does the circuit breaker live?\n    chosen: in memory\n    reversibility: internal\n\`\`\`\n${CB}`);
+  assert.ok(html.includes(`Where does the ${cbTerm('circuit breaker')} live?`));
+});
+
+test('a diagram node naming a multi-word term links it', async () => {
+  const { html } = await render(`# T\n\n## Flow\n\n\`\`\`mermaid Calls\nflowchart LR\n  a[circuit breaker] --> b[store]\n\`\`\`\n${CB}`);
+  assert.match(html, /<a class="node-link node-term" href="#what-is-a-circuit-breaker">/);
+});
+
+test('a term is not linked inside its own FAQ heading', async () => {
+  const { html } = await render(`# T\n\nx${CB}`);
+  assert.match(html, /<h3[^>]*>What is a circuit breaker\?<\/h3>/);
+});
+
+test('a term inside a longer code span is not linked', async () => {
+  const { html } = await render(`# T\n\nRun \`open the circuit breaker now\`.${CB}`);
+  assert.ok(html.includes('<code class="code">open the circuit breaker now</code>'));
+});
