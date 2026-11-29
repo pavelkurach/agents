@@ -65,7 +65,7 @@ is a follow-up; ask the user when two fit or the fit is unsure. A match whose `S
 § Follow-ups; any other match resumes from its `Status`.
 
 Pick the mode and write `Request`. Read `renderer` from `~/.revy-explain/config.toml` per `common/render.md`
-§ Renderer. Ask the user, in one batch, each with your recommended default:
+§ Renderer. Ask the user, in one batch per `common/writing.md` § Questions, each with your recommended default:
 - what changes what gets explained — which surface, which repository, which of two features sharing a name;
 - when `renderer` is absent: which skill renders explanations, per `common/render.md` § Renderer.
 

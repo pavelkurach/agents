@@ -84,6 +84,14 @@ caller relies on, the line a finding cites. Each snippet of existing code:
   evidence, history, an outside document — so the page can make it clickable and hoverable.
 - Backtick every identifier, path, and command.
 
+## Questions
+
+A batch of questions to the user goes to chat when each question stands in a line or two. When a question needs
+more context than that, the batch becomes a page: `questions-<n>.md` in the skill's working directory, numbered
+per batch. Per question it gives the context first — a diagram, table, or code, per § Rules — then the question,
+the options with their trade-offs, and the recommended default. Render it per `render.md`, then give the user the
+page path plus a one-line list of the questions; the answers come back in chat.
+
 ## Markup contract
 
 The forms a renderer turns into meaning on the page. Each document marks meaning only through them, and any
