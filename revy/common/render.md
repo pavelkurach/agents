@@ -19,7 +19,8 @@ node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --e
   --repo <worktree> [--repo <alias>=<worktree>] --link <web-url>@<link-commit>
 ```
 
-A clean document ends the run with `✓ lint clean`.
+A clean document ends the run with `✓ lint clean`. A worktree already removed is rebuilt first, per
+[evidence.md](evidence.md) § Worktrees.
 
 With another renderer, run its lint when it has one, else parse each diagram with `mmdc`.
 
