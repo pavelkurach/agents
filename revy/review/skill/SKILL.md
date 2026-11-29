@@ -16,7 +16,9 @@ Dispatch each subagent with your harness's mechanism: tell it to read the named 
 and follow it, with the listed inputs, at its tier. Launch parallel subagents together and wait for each one's
 completion notification before using its result; never poll (sleep, shell loops). A subagent that ends without its
 expected output (rate limit, crash) is dispatched once more with the same brief, told what of its output already
-exists, to redo only what is missing. You alone talk to the owner; subagents run to the end.
+exists, to redo only what is missing. You alone talk to the owner; subagents run to the end. With no subagent tool
+(this run is itself nested too deep to dispatch), run each brief yourself instead, in the order and with the inputs its
+dispatch names, a parallel wave one brief after another, writing the output each would write; revy-explain likewise.
 
 | Tier | Model | Roles |
 |---|---|---|
@@ -50,11 +52,12 @@ Mode: `self` for the owner's own change (no target, own commit or range, or `fix
 PR/MR. Ask if unclear.
 
 The fixer commits on the reviewed branch. So with `fix`, before step 0 (without it, before a fixer the owner asks
-for), find the worktree whose checked-out branch's `HEAD` is the target's head commit
-(`git -C <repo> worktree list --porcelain`; no target: the current one). It is `<repo>` from then on; when none
-has it, stop and tell the owner to check the change out. With `fix`, or when `head` is a `git stash create`
-commit, its uncommitted tracked changes are committed there as `wip: revy-review snapshot` (for a stash `head`,
-before the lookup, so it finds the branch), and that commit is head (the final summary names it).
+for), find the worktree whose checked-out branch's `HEAD` is the target's head commit (`git -C <repo> worktree list
+--porcelain`: an entry with a `branch refs/heads/<branch>` line, never a `detached` one; no target: the current one,
+when it is on a branch). It is `<repo>` and `<branch>` the fixer's branch from then on; when none has it, stop and
+tell the owner to check the change out on its branch. With `fix`, or when `head` is a `git stash create` commit, its
+uncommitted tracked changes are committed there as `wip: revy-review snapshot` (for a stash `head`, before the
+lookup, so it finds the branch), and that commit is head (the final summary names it).
 
 Review directory: `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/`, where `<repo name>` is the basename of
 the main worktree (the parent of `git -C <repo> rev-parse --path-format=absolute --git-common-dir`), so every
@@ -160,15 +163,17 @@ review, fix, re-review, fix …. Every round still runs steps 2 and 3, since the
    Confirmed: its reply's severity, input and wrong outcome go to the fixer. Otherwise its one-line answer stands:
    when it rests on a fact the code does not show (an invariant, a guarantee a caller gives), it goes to the fixer as
    an answered question, to state as a comment where the code relies on it; else its id joins the exclusions.
-2. **Fix.** Dispatch one fixer with `fixer.md`, `strong`; inputs: repo, the review's original base, this round's
-   review directory (the fixer takes every finding in its `verified.json`), the exclusions (the owner's, the
+2. **Fix.** Dispatch one fixer with `fixer.md`, `strong`; inputs: repo, `<branch>`, the review's original base, this
+   round's review directory (the fixer takes every finding in its `verified.json`), the exclusions (the owner's, the
    questions step 1 excluded, and per earlier round its `verified.json` path with the ids its fixer's reply lines
    mark `listed`), the confirmed and the answered questions, the output path `fix-suite.md`. Round 5 dispatches
    none: its new findings are listed, not fixed, and the loop stops.
 3. **Decide.** Another round follows when the fixer's reply has a blocking finding with any `fixed` outcome, or a
-   non-blocking one in a round that was not `light`. Otherwise the loop stops.
+   non-blocking one in a round that was not `light`. Otherwise the loop stops; a `wrong branch` reply stops it too,
+   and `summary.md`'s verdict is `not ready` with that line under `## Open`.
 4. **Next round.** Review the fix range `<commit before the fixes>..<round commit>` as its base and head, never the
-   whole change again; impact is still traced repo-wide. Its directory gets `capabilities.md`, `rules.txt` and
+   whole change again; impact is still traced repo-wide. Its directory is named by that range (Review directory),
+   beside round 1's, and gets `capabilities.md`, `rules.txt` and
    `problem.json` copied in whole (reviewers use its statement and criteria) and `fix-suite.md` as `baseline.md`; its
    `state.json` has round 1's `target`, `round` + 1 and round 1's `specialists`, each dispatched with round 1's files.
    Depth follows what this round fixed, first match: `full`, why `contract change: <fixer's line>`; `focused`, why
@@ -185,12 +190,12 @@ Then delete every `revy/<h>/proofs-*` branch, `<h>` each round's head7: the fixe
 branch holding the proof of a finding still open (listed, or not reproduced); for `proof conflicts`, the branch
 containing the reply's commit is the summary's `kept branch`.
 
-Done when round 1's review directory holds the final summary, `summary.md`, which callers such as other skills
-read, and the owner has its path. `## Open` lists what is left: every fixer reply line `listed`, `not reproduced`
-or `fixed, not reproducible here` (unverified), the scope questions, round 5's findings (its report.md's
-`### F<k>` blocks) and the unresolved suspicions. The verdict counts every `## Open` item at its severity: `not
-ready` on any blocking one or any suspicion, else `ready after minor fixes` on any non-blocking one, else `ready`.
-The summary's shape, ids as `<round>/F<k>`, an empty section reading `- none`:
+Done when round 1's review directory holds the final summary, `summary.md`, which you write (`sync` writes only
+`report.md`) and callers such as other skills read, and the owner has its path. `## Open` lists what is left: every
+fixer reply line `listed`, `not reproduced` or `fixed, not reproducible here` (unverified), the scope questions,
+round 5's findings (its report.md's `### F<k>` blocks) and the unresolved suspicions. The verdict counts every
+`## Open` item at its severity: `not ready` on any blocking one or any suspicion, else `ready after minor fixes` on any
+non-blocking one, else `ready`. The summary's shape, ids as `<round>/F<k>`, an empty section reading `- none`:
 
 ```
 verdict: <ready | ready after minor fixes | not ready>
