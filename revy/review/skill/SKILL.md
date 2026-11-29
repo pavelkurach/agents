@@ -25,17 +25,16 @@ exists, to redo only what is missing. You alone talk to the owner; subagents run
 
 Escalate a subagent one tier when `check`'s counts line for its file shows 0 contracts while the gate's depth
 `why` names a contract, or 0 probes ran while it names concurrency. Re-dispatch it with the same `n` and output
-path; its new file replaces the old one. A format error goes back to the same subagent.
+path; its new file replaces the old one.
 
 Run every `revy-review …` command from the review directory. Route each `check` error, prefixed with its file, to
 the subagent that wrote that file; fix those in files you wrote. With `fix`, the owner is away from invocation: no
 step waits for them, and 4a's final summary is all they see.
 
-**Owner questions.** Wherever this skill says ask, the question follows `common/writing.md` § Questions: it names
-the repo and the PR or branch, the finding's id and title when it concerns one, what is settled, why it is asked
-now and what each answer changes, with the recommended default; it links the section of report.md or a revy-explain
-page that explains it instead of restating it; one needing more than a line or two goes to `questions-<n>.md` in the
-review directory, rendered per `common/render.md` with the renderer in `~/.revy-explain/config.toml`.
+**Owner questions.** Wherever this skill says ask, the question follows `common/writing.md` § Questions, naming the
+repo, the PR or branch, and the finding's id and title when it concerns one, with the recommended default, and
+links a report.md or revy-explain section instead of restating it. A batch too long for chat becomes
+`questions-<n>.md` in the review directory, rendered with the renderer in `~/.revy-explain/config.toml`.
 
 ## Target and state
 `/revy-review [target] [fix]`
@@ -90,7 +89,7 @@ items alone, run `sync`, and relay its summary (with `fix`: to no one yet).
   copied in and, of setup, only its `baseline` part. That review is round 1 of the loop (`round` 1; 4a's 5-round cap
   counts from it). When its gate still blocks, stop: its findings and its `sync` verdict go to the final summary.
 - Team mode: ask whether to run the deep review anyway. If so, delete `verified.json` and `report.md` and go on
-  to step 1 in this directory.
+  to step 1 in this directory; if not, dispatch step 3's explainer and go on to 4b.
 
 ## 1. Reviewers
 Record the gate's decisions in `state.json`: `"depth": {"level": "full" | "focused" | "light", "why": "<its why>"}`
@@ -134,8 +133,9 @@ Inputs: repo, base, head, the review directory, whether `fix` runs.
 Done when `check` is clean.
 
 ## 3. Report
-`revy-review sync` renders `report.md` and prints its summary, `verdict:` line first. Relay that summary, with the
-report's path, to the owner; in the fix loop, to no one. Done when `sync` is clean.
+`revy-review sync` renders `report.md` and prints a counts line, then the summary, which opens on its `verdict:`
+line. Relay that summary, with the report's path, to the owner; in the fix loop, to no one. Done when `sync` is
+clean.
 
 Outside the fix loop (team mode, and self mode without `fix`): right after sync, dispatch one background
 explainer, `strong`. revy-explain is not model-invocable, so it reads `~/.claude/skills/revy-explain/SKILL.md` (the
@@ -147,30 +147,29 @@ ask the owner and dispatch it again. Go on to 4a or 4b meanwhile and hand the ow
 
 ## 4a. Self mode
 Without `fix`, step 3's summary and the explanation are the delivery; when the owner then asks for fixes ("fix
-all except F4"), run the loop from step 1 with their exclusions. With `fix`, the loop runs on its own: review, fix,
-re-review, fix …. Every round still runs steps 2 and 3, since the fixer works from that round's `verified.json` and
-`report.md`. Per round:
+all except F4"), run the loop below from its step 1 with their exclusions. With `fix`, the loop runs on its own:
+review, fix, re-review, fix …. Every round still runs steps 2 and 3, since the fixer works from that round's
+`verified.json` and `report.md`. Per round:
 1. **Questions.** Dispatch together one investigator in question mode per `question` finding (the `questions:` list
    `revy-review sync` prints), `top`; inputs: repo, base, head, the review directory, its finding id, `n` = `q<k>`.
    Confirmed: its reply's severity, input and wrong outcome go to the fixer. Otherwise its one-line answer stands:
-   when it rests on a fact the code does not show (an invariant, a guarantee a caller gives), it goes to the fixer to
-   state as a comment where the code relies on it; else its id joins the exclusions.
+   when it rests on a fact the code does not show (an invariant, a guarantee a caller gives), it goes to the fixer as
+   an answered question, to state as a comment where the code relies on it; else its id joins the exclusions.
 2. **Fix.** Dispatch one fixer with `fixer.md`, `strong`; inputs: repo, the review's original base, this round's
    review directory (the fixer takes every finding in its `verified.json`), the exclusions (the owner's, the
-   questions answered in step 1, and per earlier round its `verified.json` path with the ids its fixer's reply lines
-   mark `listed`), the confirmed questions, the output path `fix-suite.md`. Round 5 dispatches none: its new
-   findings are listed, not fixed, and the loop stops.
-3. **Decide.** Another round follows when the fixer's reply has a blocking finding `fixed`, or a non-blocking one
-   in a round that was not `light`. Otherwise the loop stops.
+   questions step 1 excluded, and per earlier round its `verified.json` path with the ids its fixer's reply lines
+   mark `listed`), the confirmed and the answered questions, the output path `fix-suite.md`. Round 5 dispatches
+   none: its new findings are listed, not fixed, and the loop stops.
+3. **Decide.** Another round follows when the fixer's reply has a blocking finding with any `fixed` outcome, or a
+   non-blocking one in a round that was not `light`. Otherwise the loop stops.
 4. **Next round.** Review the fix range `<commit before the fixes>..<round commit>` as its base and head, never the
    whole change again; impact is still traced repo-wide. Its directory gets `capabilities.md`, `rules.txt` and
-   `problem.json` copied in whole (reviewers use its statement and criteria; `check` skips its sites and gate items
-   after round 1) and `fix-suite.md` as `baseline.md`; its `state.json` has round 1's `target`, `round` + 1 and
-   round 1's `specialists`, each dispatched with round 1's files. Depth follows what this round fixed, first match:
-   `full`, why `contract change: <fixer's line>`; `focused`, why `blocking fixed: <titles>`; `light`, why
-   `only minor fixes`. The `focus` names `<this round's dir>/verified.json` and, per fixed finding, its id and
-   regression test, or `fixed, no test` and the fixer's line on what changed; never the findings left open. Go to
-   step 1.
+   `problem.json` copied in whole (reviewers use its statement and criteria) and `fix-suite.md` as `baseline.md`; its
+   `state.json` has round 1's `target`, `round` + 1 and round 1's `specialists`, each dispatched with round 1's files.
+   Depth follows what this round fixed, first match: `full`, why `contract change: <fixer's line>`; `focused`, why
+   `blocking fixed: <titles>`; `light`, why `only minor fixes`. The `focus` names `<this round's dir>/verified.json`
+   and, per fixed finding, its id and regression test, or `fixed, no test` and the fixer's line on what changed; never
+   the findings left open. Go to step 1 (Reviewers).
 
 When the loop has stopped with unresolved suspicions — the owner's to settle — dispatch the explainer of step 3 on
 them alone: the `## Suspicions (unconfirmed)` sections of every round's `report.md` (pass their paths; each report's
@@ -184,7 +183,8 @@ Done when round 1's review directory holds the final summary, `summary.md`, whic
 read, and the owner has its path. Its verdict covers what is left open, from every fixer's reply lines
 `<F<k>> [<severity>] …: listed — …` or `not reproduced`, round 5's findings and the unresolved suspicions: `not
 ready` on any blocking one or any suspicion, else `ready after minor fixes` on any non-blocking one, else `ready`.
-Its shape, ids as `<round>/F<k>`, an empty section reading `- none`:
+Round 5's findings are its report.md's `### F<k>` blocks. Its shape, ids as `<round>/F<k>`, an empty section reading
+`- none`:
 
 ```
 verdict: <ready | ready after minor fixes | not ready>
@@ -196,7 +196,7 @@ verdict: <ready | ready after minor fixes | not ready>
 
 ## Open
 - suspicion: <claim> — check: <check>; explained: <render path | why not>
-- needs owner: <id> [<severity>] <title> — <its question, as Owner questions says>
+- needs owner: <id> [<severity>] <title> — <the fixer's choice, as an owner question>
 - not reproduced | fixed, not reproducible here: <id> [<severity>] <title>
 - out of scope: <id> [<severity>] <title>
 - proof conflicts: <id> [<severity>] <title> — kept branch <name>

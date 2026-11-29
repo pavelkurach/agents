@@ -23,7 +23,7 @@ revy-review sync      # render report.md from a clean review, or read back your 
 revy-review comments  # print the post-ready comments from report.md
 ```
 
-Reviews live in `~/.revy/reviews/<repo>/<target>/<base7>..<head7>/`, `<repo>` being the main worktree's name, so
-all worktrees of a repository share them; `report.md` there is the report you edit before posting.
+Reviews live under `~/.revy/reviews/` ([spec.md](spec.md) § Review directory); `report.md` in a review's directory
+is the report you edit before posting.
 
 `revy-review rules` names every broken rule or specialist file; fix it before reviewing.

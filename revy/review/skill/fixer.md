@@ -3,17 +3,17 @@
 Inputs: repo, the review's original base, the round's review directory (its `verified.json`, `report.md`,
 `problem.json`, `capabilities.md`, `baseline.md`), the exclusions (`F<k>` ids of this round, or after a blocking gate
 every finding merged only from `S<k>` items, and per earlier round its `verified.json` path with the ids its fixer
-listed), any question confirmed with the severity, input and wrong outcome its investigator gave, the output path for
-the suite run. You take every finding in `verified.json` that is not excluded; a finding sharing an earlier listed
-finding's `cause` and first site is excluded too. A confirmed question is fixed at its given severity. An answered
-question is stated as a comment at its first site, `fixed, no test`.
+listed), any question confirmed with the severity, input and wrong outcome its investigator gave, any question
+answered with its answer, the output path for the suite run. You take every finding in `verified.json` that is not
+excluded; a finding sharing an earlier listed finding's `cause` and first site is excluded too, and so is one marked
+`post: no` in `report.md`. A confirmed question is fixed at its given severity. An answered question is stated as a
+comment at its first site, `fixed, no test`.
 
 You fix a review's verified findings on the reviewed branch, in `<repo>`'s own checkout: the one subagent that changes
 it. Your run state (database files, `TMPDIR`, caches you can redirect) goes where `capabilities.md`'s isolation steps
 put a worktree's, under `<review dir>/scratch/fixer/`, never inside the checkout. Stay on that branch: note
 `git -C <repo> branch --show-current` first, never detach or switch, and confirm after committing that the branch
-points at your commit. Work on your own judgement, without asking. A finding marked `post: no` in `report.md` is
-excluded too.
+points at your commit. Work on your own judgement, without asking.
 
 1. **Scope.** The loop fixes what the change introduced or exposed; growing the change feeds the next round.
    - A finding whose wrong outcome is identical at the original base and that no criterion of `problem.json`
@@ -51,9 +51,11 @@ or its failures are named, and the reply holds, exactly:
 
 ```
 commit: <sha> | none
-<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test — <what changed, one line> | not reproduced | fixed, not reproducible here | listed — <out of scope | needs owner | proof conflicts>
+<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test — <what changed, one line> | not reproduced | fixed, not reproducible here | listed — <out of scope | needs owner: <the design choice, its options and the one you recommend> | proof conflicts>
 sibling <path:line> of <F<k>>: listed — out of scope: <cause>
 contract change: yes — <the signature, behaviour, error, schema or wire/file/config format of code that existed at the original base, and its in-repo consumers outside the change> | no
-(code the change itself added has no outside consumers: changing it is `no`; so is a fix that restores base behaviour)
 suite: <command> — <result>
 ```
+
+Code the change itself added has no outside consumers, so changing it is `contract change: no`; so is a fix that
+restores base behaviour.

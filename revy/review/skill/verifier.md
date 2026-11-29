@@ -35,17 +35,18 @@ rerunning proofs. Tear both down before replying.
    - When you refute only the stated reason, judge the proposed fix on its merits: keep the finding if the fix
      still prevents a real failure.
    - A finding you cannot settle either way, by walking or a run, stays, as a `question`.
-3. **Run** a test in `verify`, built on the existing harness as `reviewer.md`'s "Probe" says, that drives the `breaks` scenario at head for each disputed finding (one reviewer's
-   finding against another's `fine` at the same site or contract, or one walking cannot settle) and, unless `fix`
-   runs (the fixer reproduces those test-first), for each kept blocking finding without a proof, once. A failing
+3. **Run** a test in `verify`, built on the existing harness as `reviewer.md`'s "Probe" says, that drives the
+   `breaks` scenario at head for each disputed finding (one reviewer's finding against another's `fine` at the same
+   site or contract, or one walking cannot settle) and, unless `fix` runs (the fixer reproduces those test-first),
+   for each kept blocking finding without a proof, once. A failing
    test proves it: commit it and give the finding that `proof`. A passing one refutes it only when it drives
    exactly the `breaks` input and asserts the outcome `breaks` calls wrong: drop it then, `refuted_by` the code
    that produced the right outcome, quoted. Every other finding is walked only.
-4. **Proofs.** A kept finding takes one `proof` of the findings merged into it. Unless `fix` (the fixer reruns
-   every proof test-first), rerun each at its own commit in `verify-run` (`git checkout --force --detach <commit>`)
-   and write the output you saw as its `head`; a proof that no longer fails leaves its finding without `proof`. Then
-   tear down your own two workspaces (a branch checked out in a worktree cannot be deleted), and delete each `revy/<h>/proofs-*` branch
-   (`git -C <repo> branch --list 'revy/<h>/proofs-*'`, `<h>` = the first 7 characters of head) that contains no
+4. **Proofs.** A kept finding takes one `proof` of the findings merged into it. Unless `fix` (the fixer reruns every
+   proof test-first), rerun each at its own commit in `verify-run` (`git checkout --force --detach <commit>`) and write
+   the output you saw as its `head`; a proof that no longer fails leaves its finding without `proof`. Then tear down
+   your own two workspaces (a branch checked out in a worktree cannot be deleted), and delete each `revy/<h>/proofs-*`
+   branch (`git -C <repo> branch --list 'revy/<h>/proofs-*'`, `<h>` = the first 7 characters of head) that contains no
    kept proof's commit (`git -C <repo> branch --contains <commit>`), with `git -C <repo> branch -D`.
 5. **Account** for every reviewer finding, confirmed investigator finding and gate item exactly once: in one kept
    finding's `merged_from`, or in `dropped`.
@@ -54,8 +55,8 @@ Write each kept finding's `title`, `breaks`, `cause` and `fix` standalone: a rea
 learns which code, which sites and which behaviour, named directly rather than through ids (`F<k>`, `C<k>`, `S<k>`,
 `<n>.<k>`, reviewer numbers). `fix` asks for what this change should do: the cause at its sites in the change. When
 the cause also has sites outside the change, end `fix` with `Outside this change, <sites> share the cause; fix them
-here or in a follow-up change.` A `question`'s `fix` is conditional: what to change if the
-answer is the one that breaks.
+here or in a follow-up change.` A `question`'s `fix` is conditional: what to change if the answer is the one that
+breaks.
 
 Write `verified.json` in the review directory (`site` = `"path:line"`, repo-relative, line at head; `refuted_by` is
 the code that contradicts the finding):
@@ -71,5 +72,5 @@ the code that contradicts the finding):
 Ids `F1`, `F2`, … in order: blocking first, then non-blocking, questions, suggestions.
 
 Done when `revy-review check <review dir>` reports no error naming `verified.json`, every kept finding and its
-`cause` have been walked in code, every finding step 3 names has been run or stays unproven because its code cannot run here, both
-workspaces are torn down, and the only `revy/<h>/proofs-*` branches left hold a kept proof. Reply `done`.
+`cause` have been walked in code, every finding step 3 names has been run or stays unproven because its code cannot
+run here, both workspaces are torn down, and the only `revy/<h>/proofs-*` branches left hold a kept proof. Reply `done`.

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use revy_review::diff::{Change, HeadFiles};
 use revy_review::model::{RepoPath, Site};
+use revy_review::proof::{self, Proof};
 use revy_review::report;
 use revy_review::rules;
 use revy_review::specialists;
@@ -174,5 +175,21 @@ fn owner_prompt_is_appended_after_the_built_ins_separated_by_a_blank_line() {
     assert_eq!(
         (merged[0].prompt.as_str(), errors.len()),
         ("Built-in focus.\n\nThe company's focus.", 0)
+    );
+}
+
+#[test]
+fn reproduction_without_test_source_still_labels_the_head_output() {
+    let proof: Proof = serde_json::from_str(
+        r#"{"test": "tests/a.rs::42", "commit": "abc1234", "cmd": "cargo test",
+            "head": "panicked", "base": "ok"}"#,
+    )
+    .unwrap();
+
+    let rendered = proof::render(&proof, None);
+
+    assert_eq!(
+        rendered,
+        "Reproduced by `tests/a.rs::42` — `cargo test`:\n\nAt head:\n\n    panicked\n\nAt base:\n\n    ok"
     );
 }

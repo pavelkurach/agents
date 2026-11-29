@@ -63,41 +63,40 @@ principles, the file formats with what `revy-review check` enforces, and why the
 - `langs` is a hint printed in the index; reviewers skip rules by it themselves. A path-based filter missed
   languages that only content shows (`go.mod`, `.npmrc`, SQL in strings), and the index is read by path, so its
   size never reaches the coordinator.
-- Specialists: `reviewers/<name>.md` in the skill, then in `~/.revy-review/`, file-name order within each; the stem
-  is the name. An owner file with a built-in's name extends it: its `rules:` topics are added, its prompt is
-  appended after a blank line, its `dispatch:` overrides, and a header-only file is valid. `adversary` is reserved:
-  a specialist file of that name is an error. Format: `skill/reviewers/README.md`. A `when relevant` specialist is
-  dispatched only when the diff adds or alters what its prompt reviews, and the gate names that file; no path
-  matching. Fix rounds carry round 1's decisions. Start a concern as a rule; promote it to a specialist when it
+- Specialists: `reviewers/<name>.md` in the skill, then in `~/.revy-review/reviewers/`, file-name order within each; the
+  stem is the name. Format, extension and the reserved name `adversary`: `skill/reviewers/README.md`. A `when relevant`
+  specialist is dispatched only when the diff adds or alters what its prompt reviews, and the gate names that file; no
+  path matching. Fix rounds carry round 1's decisions. Start a concern as a rule; promote it to a specialist when it
   needs its own context.
 
 ## Review directory
-`~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"), named by the main
-worktree so every worktree of a repository shares it. New revisions get a new
-directory, so nothing is overwritten or renamed. It holds `state.json`, `rules.txt`, `capabilities.md`,
-`baseline.md`, `fix-suite.md`, `problem.json`, `reviews/<n>.json`, `investigations/<n>.json`, `verified.json`,
-`report.md`, `questions-<n>.md` (owner questions too long for chat), `summary.md` (fix mode's final summary, in
-round 1's directory) and `scratch/` (worktrees and builds, deleted when the review is done). The helper reads none
-of `rules.txt`, `capabilities.md`, `baseline.md` or `fix-suite.md`.
+`~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"), named by the main worktree so
+every worktree of a repository shares it. New revisions get a new directory, so nothing is overwritten or renamed. It
+holds `state.json`, `rules.txt`, `capabilities.md`, `baseline.md`, `fix-suite.md`, `problem.json`, `reviews/<n>.json`,
+`investigations/<n>.json`, `verified.json`, `report.md`, `questions-<n>.md` (owner questions too long for chat),
+`summary.md` (fix mode's final summary, in round 1's directory) and `scratch/` (worktrees and builds, deleted when the
+review is done). The helper reads none of `rules.txt`, `capabilities.md`, `baseline.md` or `fix-suite.md`.
 
 Every command takes an optional `[dir]`, default the current directory, and reads `<dir>/state.json`. `skill` in
 it is the skill's directory: the helper resolves the rules and specialist folders from it, so the layout lives in
 one place and `rules` and `check` see the same sources.
 
 ## Formats and what `check` enforces
-All JSON, UTF-8. `site` = `"path:line"`, repo-relative, line at head. Each shape lives in the brief that writes it;
-below is what `check` adds. Every finding, in `reviews/*.json`, an investigation item's `finding` and
-`verified.json`, needs a non-blank `cause`.
+All JSON, UTF-8. `site` = `"path:line"`, repo-relative, line at head; `check` rejects a site that names no line of its
+file at head (a fix round's `problem.json` excepted). Each shape lives in the brief that writes it; below is what
+`check` adds. Every finding, in `reviews/*.json`, an investigation item's `finding` and `verified.json`, needs a
+non-blank `cause`.
 
 - **`state.json`** (SKILL.md): `round` ≥ 1 decides gate-item accounting and how `problem.json` is checked. `depth`
-  (`level`, non-blank `why`) is required once any `reviews/*.json` or `investigations/*.json` exists, or
-  `verified.json` outside a gate stop; its level sets L (`full` 4, `focused` 2,
-  `light` 1). `specialists` is required once any review exists: exactly one decision per loaded specialist, no
-  unknown name, a non-blank reason per skip, no skip of an `always` one. `mode` steers only the skill.
-- **`problem.json`** (`problem.md`): `check` recomputes `blocks` (any core criterion, one with a quote, `not_met`,
-  or every criterion `not_met` or `partly`; `unverifiable` never blocks) and rejects a mismatch; `scope_creep` ids
-  are `S<k>`, unique, each with non-empty `sites`. In fix rounds (`round` > 1) it is a copy whose sites point at an
-  older head: schema only.
+  (`level`, non-blank `why`) is required once any `reviews/*.json` or `investigations/*.json` exists, or `verified.json`
+  outside a gate stop; its level sets L (`full` 4, `focused` 2, `light` 1). `specialists` is required once any review
+  exists: exactly one decision per loaded specialist, no unknown name, a non-blank reason per skip, no skip of an
+  `always` one. `mode` steers only the skill.
+- **`problem.json`** (`problem.md`): at least one criterion, unique `C<k>` ids, and evidence on every `met` or `partly`
+  one; `check` recomputes `blocks` (any core criterion, one with a quote, `not_met`, or every criterion `not_met` or
+  `partly`; `unverifiable` never blocks) and rejects a mismatch; `scope_creep` ids are `S<k>`, unique, each with
+  non-empty `sites`. In fix rounds (`round` > 1) it is a copy whose sites point at an older head: its sites and `blocks`
+  go unchecked.
 - **`reviews/<n>.json`** (`reviewer.md`): `n` is only a file and isolation key, unique across `reviews/` and
   `investigations/`. A file whose `lens` is a dispatched specialist's name is that specialist; every other file is
   a lens reviewer, except `lens: "adversary"`: the adversary's file owes no coverage and does not count toward L,
@@ -138,9 +137,9 @@ review visible.
 
 ## report.md and comments
 - `sync` refuses a review that does not check clean; renders `report.md` from `verified.json` when absent, otherwise
-  reads back the owner's edits; then prints the owner summary: the verdict line, counts by severity, blocking
-  titles, `questions:` (every question finding with its id), criteria verdicts, unresolved suspicions each with its
-  check, and proof branches.
+  reads back the owner's edits; then prints a counts line (`[wrote ]report.md: <n> findings (<p> to post), <o> own
+  findings`) and the owner summary: the verdict line, counts by severity, blocking titles, `questions:` (every question
+  finding with its id), criteria verdicts, unresolved suspicions each with its check, and proof branches.
 - `verdict: <v>`, `<v>` exactly one of `not ready` (a blocking finding, or a core criterion `not_met`), `ready after
   minor fixes` (else a non-blocking finding) or `ready`. Findings count as report.md holds them: posted blocks, at
   the owner's severity, and own findings, so a retraction (`post: no`) moves the verdict. Fix mode's `summary.md`
@@ -155,15 +154,16 @@ review visible.
   fenced as `diff`.
 - After the findings: `## Proofs` lists the local branches that contain kept proof commits, with how to run or
   drop them; `## Suspicions (unconfirmed)` renders each unresolved suspicion as `### U<k> — <claim>` with `- where:`,
-  `- evidence:`, `- open question:`, `- check:`; `## Specialists skipped` as `- <name>: <reason>`; `## Review
-  depth` as `- <level>: <why>`. `## My findings` takes `- site [severity] — text`.
+  `- evidence:`, `- open question:`, `- check:`; `## Review depth` as `- <level>: <why>`; `## Specialists skipped`
+  as `- <name>: <reason>`. Last, `## My findings` takes `- site [severity] — text`.
 - Read-back skips headings inside a code fence and reads only `post: yes` blocks and own findings: a bad post flag,
   severity or site, or a posted block without its fix, is an error at `report.md:line`; a site outside the diff is a
   warning (it would post as a general comment). The owner may edit or delete `Cause:`. Everything else, notes
   included, is ignored and never posted. `post: no` is also the fix loop's exclusion.
-- `comments` prints, per `post: yes` finding and own finding: the site, `<label> (<blocking|non-blocking>):
-  <title>` (conventional comments: issue / question / suggestion), the body with its reproduction, the cause, the
-  fix. No ids, rule ids, review-directory paths or tool mentions; `## Proofs` and suspicions are never printed.
+- `comments` prints, per `post: yes` finding and own finding, separated by `---`: the first site, `<label>
+  (<blocking|non-blocking>): <title>` (conventional comments: issue / question / suggestion), the body with its
+  reproduction, `Also at <other sites>.`, the cause, the fix. No ids, rule ids, review-directory paths or tool mentions;
+  `## Proofs` and suspicions are never printed.
 
 ## CLI (`cli/`)
 One standalone `revy-review` binary, pure and file-based except reading git objects for quotes, the diff and

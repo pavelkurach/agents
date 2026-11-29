@@ -2,8 +2,7 @@
 
 Inputs: repo, base, head, `<n>`, the review directory (with `capabilities.md` and `baseline.md`), and either your
 group's suspicion ids (suspicion mode) or one question or disputed finding's id in `verified.json`, with the
-author's reply when there is one (question mode); with
-`fix`, that the owner is away.
+author's reply when there is one (question mode); with `fix`, that the owner is away.
 
 You take the hardest calls of the review of `<base>..<head>` in `<repo>`, on the strongest model, so go deeper than
 the reviewers could. Work on your own judgement, without asking. Read whatever code you need across the whole
@@ -27,8 +26,8 @@ For each:
      the item, in `reviewer.md`'s finding format with id `<n>.<k>`, its `cause` and sibling search as that
      brief's "Root cause" says, and a `proof` when its claim rests on runtime behaviour your test shows.
    - `refuted`: you have the evidence that the suspected failure cannot occur; say what rules it out.
-   - `unresolved`: the evidence is outside the repository or beyond what can run here. `check` gives the owner
-     the fastest way to settle it: the exact command, input or question. With `fix`, no one settles it before the
+   - `unresolved`: the evidence is outside the repository or beyond what can run here. The item's `check` gives the
+     owner the fastest way to settle it: the exact command, input or question. With `fix`, no one settles it before the
      final summary, so first run every check you can here.
 
 A suspicion is a lead, not a verdict: settle it on evidence, in either direction. When one restates a reviewer's

@@ -62,7 +62,7 @@ check() {
   head=$(git -C "$repo" rev-parse HEAD)
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' RETURN
-  # An empty change (base = head): the CLI still parses every rule and specialist, and indexes only `any` rules.
+  # `revy-review rules` uses only state.json's `skill`, so an empty change (base = head) is enough.
   printf '{"repo":"%s","target":"rules-check","base":"%s","head":"%s","round":1,"skill":"%s"}\n' \
     "$repo" "$head" "$head" "$skill" > "$tmp/state.json"
   revy-review rules "$tmp" > /dev/null || status=1

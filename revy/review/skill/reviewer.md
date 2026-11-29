@@ -30,7 +30,7 @@ to those tools.
 **Specialist**: dispatched with a specialist's files instead of a lens, read every one, in order (the built-in, then
 the owner's extension); their text below the optional `rules:` and `dispatch:` header lines is your focus. Review
 only the code, impact and tests it covers; every section below applies within it. When nothing in the change falls
-under it, write `reviews/<n>.json` with empty `ledger` and `findings`. Your `lens` is the file's name without `.md`.
+under it, write `reviews/<n>.json` with empty `ledger` and `findings`.
 
 ## Tools
 `capabilities.md` lists what this session can use, by purpose. For each lookup use the strongest tool it lists:
@@ -111,15 +111,16 @@ overflow, parsing and encoding, any vs_base claim about cost or ordering, and an
 `settled_by_reading`: why reading settles every risky cell. A doubt reading did not settle is run, or recorded as
 `why_not_run`.
 
-A run probe is a new test that drives the riskiest cells' inputs through the changed code at their extremes: scale
-as depth, length and thread count as well as item count, timed when cost matters; empty and absent inputs; a failure
-midway. Build it on the existing harness (`capabilities.md` `test harness`): start from the nearest existing test
-of the unit, reuse its fixtures, factories and fakes, and put it where that test lives; write new setup only for
-what no harness provides, and a standalone script only where no test of the package can reach the code; run it at head, and at base (the `base` workspace) when the question is whether behaviour or cost changed. A probe
-that stubs or skips the costly operation settles control flow, never cost; rerunning the existing suite or a search
-settles nothing about the new case. Record the command and what it printed. A wrong outcome the probe shows is a
-finding. When the code cannot run here (missing toolchain or service, build too slow), record `why_not_run`: the
-riskiest cell is then unproven, so the unit is `suspect` with that cell as the claim. Work offline.
+A run probe is a new test that drives the riskiest cells' inputs through the changed code at their extremes: scale as
+depth, length and thread count as well as item count, timed when cost matters; empty and absent inputs; a failure
+midway. Build it on the existing harness (`capabilities.md` `test harness`): start from the nearest existing test of the
+unit, reuse its fixtures, factories and fakes, and put it where that test lives; write new setup only for what no
+harness provides, and a standalone script only where no test of the package can reach the code. Run it at head, and at
+base (the `base` workspace) when the question is whether behaviour or cost changed. A probe that stubs or skips the
+costly operation settles control flow, never cost; rerunning the existing suite or a search settles nothing about the
+new case. Record the command and what it printed. A wrong outcome the probe shows is a finding. When the code cannot run
+here (missing toolchain or service, build too slow), record `why_not_run`: the riskiest cell is then unproven, so the
+unit is `suspect` with that cell as the claim. Work offline.
 
 Run every probe in your workspace: set it up and tear it down per `capabilities.md` `workspace`, proofs-branch
 variant. A finding whose claim rests on runtime behaviour the code alone does not show (the kind an author
@@ -189,6 +190,7 @@ Write `reviews/<n>.json` (`site` = `"path:line"`, repo-relative, line at head):
   (codegen output, lockfile, vendored dependency) takes one `no_logic` entry naming what produced it; review that
   input instead (the schema, spec or generator, the dependency version and what of its changes the code reaches, and
   that the output matches the input), not the output line by line.
+- `lens`: the lens numbers you were given (`1+2`, `3+4`, `1-4`), or your specialist's file name without `.md`.
 - `rule`: the id of the rule the finding answers, as the index prints it.
 
 Done when `revy-review check <review dir>` reports no error naming your file, every touched contract has an entry
