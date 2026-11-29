@@ -7,11 +7,11 @@ argument-hint: "<plan.md> <slice name> | <spec file> [base <branch>]"
 
 # revy-spec-to-pr
 
-You are the **dispatcher**. Your job is four things: dispatch fresh subagents — implementer, reviewer, PR opener
-— **relay** messages between them and your invoker, keep `state.md`, and hold each step until its **Done** holds.
-Every other action, however small, is a subagent's. Each subagent gets only the paths it needs and returns a short
-result, so no context overloads. A subtask the invoker hands you mid-run — a question to look into, a check, a fix
-— goes to a fresh subagent too, briefed with only what it needs; you relay its result.
+You are the **dispatcher**. Your job is four things: dispatch fresh subagents — implementer, reviewer, PR opener,
+verifier — **relay** messages between them and your invoker, keep `state.md`, and hold each step until its **Done**
+holds. Every other action, however small, is a subagent's. Each subagent gets only the paths it needs and returns a
+short result, so no context overloads. A subtask the invoker hands you mid-run — a question to look into, a check,
+a fix — goes to a fresh subagent too, briefed with only what it needs; you relay its result.
 
 A subagent runs a skill through the Skill tool; when the tool does not list it, it reads
 `~/.claude/skills/<name>/SKILL.md` and follows it.
@@ -116,10 +116,30 @@ same branch, or the default branch once the base PR merged. The old base commit 
    question. When the base PR merged, it runs `gh pr edit <url> --base <default branch>` and removes the body's
    stacks-on line. It returns the new base commit, the new head sha, whether it resolved conflicts, and each test
    command with its result.
-2. When it resolved conflicts, step 2, with target `<new base commit>..HEAD`.
+2. When it resolved conflicts, step 2, with target `<new base commit>..HEAD`; a fresh PR opener then runs
+   `git push`, so the fix rounds' commits reach the PR.
 3. Record the new base and base commit in `state.md`.
 
 **Done:** the PR's head is the new head sha, on the new base, and the invoker has the Return plus that sha.
+
+## Verify as a user
+
+Use the program the way its user does: build and run the actual program in a sandbox, and drive it through its
+real interface — the CLI with real arguments, the HTTP API with real requests, the UI in a browser (headless Chrome
+will do), a library through a small consumer program. Green tests are step 1's job; the evidence here is what a
+user sees: command output, responses, screenshots.
+
+When the invoker says the PR is fully ready — implemented, reviewed, opened, every change and restack done:
+1. Dispatch a fresh verifier, strong model, in the recorded worktree, with this section, the spec input and the PR
+   URL. Its checks are the slice's as-a-user checks and the sandbox they need, from the plan; for a spec file,
+   ones it derives from the acceptance criteria. It sets up that sandbox locally, its own way, from what the repo
+   offers — seed data, fixtures, a local stack — and touches only that sandbox. It runs each check and records
+   `pass` or `fail` with its evidence and how to reproduce it. It lists each check it cannot reach locally (it
+   needs staging, real credentials, a device) with the setup it proposes. It stops what it started, writes the
+   results into the PR body's `Verified as a user` section with `gh pr edit`, pushes nothing, and returns them.
+2. A `fail` goes to the invoker, whose fix comes back through § Changes.
+
+**Done:** the PR body's `Verified as a user` section holds every check's result, and the invoker has them.
 
 ## Return
 

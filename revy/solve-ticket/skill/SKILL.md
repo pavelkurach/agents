@@ -87,11 +87,18 @@ user test any part of the feature, up to all of it, before merging.
    name it to the user as not merged. Then mark it `merged`, restack its children onto the default branch,
    dispatch a fast subagent to remove its worktree and local branch, both recorded in its
    `~/.revy-spec-to-pr/<slug>/state.md`, and build the slices that became ready.
-7. **QA** when the user asks, through the fresh subagent every subtask gets. Its scope is what the user names — a
-   slice, a group of slices, or the whole feature, before or after merging — and it runs the branches that scope
-   needs, the stack tips covering any unmerged part. Its brief holds the scope's PR URLs, their acceptance criteria
-   and the environment the user named, the only one it touches. It finds how to run or deploy in the repo. It
-   returns the commands it ran, where the service runs, each criterion as `pass` or `fail` with its evidence, and
-   how to stop what it started.
+7. **Verify as a user**, the pre-merge gate: before merging, every change is verified from the user's side as well
+   as by tests. When a PR is fully ready — built, reviewed, every change and restack done — or a testable unit is
+   (a slice that is a user-facing feature on its own, or the whole feature), propose the sandbox verification to
+   the user unasked, as one question per `common/writing.md` § Questions: what runs, where, and what they will
+   see. On yes, a PR goes to its agent's revy-spec-to-pr § Verify as a user, a unit to the QA subagent below; the
+   result reaches the user before they merge, and a PR that changes afterwards is verified again. A `fail`
+   becomes changes per item 3.
+   **QA** of any scope the user names, any time — a slice, a group of slices, or the whole feature, before or
+   after merging — goes to the fresh subagent every subtask gets. It runs the branches its scope needs, the stack
+   tips covering any unmerged part. Its brief holds the scope's PR URLs, their acceptance criteria and the
+   environment, the only one it touches. It finds how to run or deploy in the repo. It returns the commands it
+   ran, where the service runs, each criterion as `pass` or `fail` with its evidence, and how to stop what it
+   started.
 
 **Done:** every slice's PR is merged, and the user has the list of PR URLs.
