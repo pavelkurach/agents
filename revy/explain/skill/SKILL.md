@@ -14,7 +14,7 @@ product, or this conversation: **picture first**, concise in words, exhaustive i
 The reader arrives cold and leaves as the system's **owner**: give them every row of `common/evidence.md` § Owner's
 depth, so they can decide about the system, not only follow it. Build their model from **first principles**
 (`common/writing.md` § Rules). Dive to the bottom of every part the subject touches; a part stays shallow only when
-`Request` records it out of scope, or when the mode's file scales it.
+`Request` records it out of scope, or when the mode's file scales it to the user's familiarity.
 
 You coordinate; subagents do the tool-heavy work, briefed per `common/evidence.md` § Exploring.
 
@@ -88,12 +88,17 @@ Pick the mode and write `Request`. Read `renderer` from `~/.revy-explain/config.
 § Renderer. When the request leaves something open, ask the user in one batch per `common/writing.md` § Questions,
 each question with your recommended default:
 - what changes what gets explained — which surface, which repository, which of two features sharing a name;
-- when `renderer` is absent: which skill renders explanations, per `common/render.md` § Renderer.
+- when `renderer` is absent: which skill renders explanations, per `common/render.md` § Renderer;
+- for `pull-request` mode, when `~/.revy-explain/config.toml` has no `familiarity` entry for the repository: how
+  familiar the user is with it — `new` (the recommended default) or `familiar`. Record the answer there, as
+  `familiarity."<repository>" = "<answer>"`, so later runs on that repository reuse it; the user changes it any
+  time by saying so. Write the level in `Request`.
 
-An unambiguous PR or report with `renderer` set leaves nothing open, and goes straight to step 2.
+An unambiguous PR or report with `renderer` and its familiarity set leaves nothing open, and goes straight to
+step 2.
 
-**Done:** mode and scope are fixed, every ambiguity that changes the scope has the user's answer, and
-`renderer` is set.
+**Done:** mode and scope are fixed, every ambiguity that changes the scope has the user's answer, `renderer`
+is set, and a `pull-request` run's `Request` records the familiarity level.
 
 ### 2. Explore
 

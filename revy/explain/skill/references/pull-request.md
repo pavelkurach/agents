@@ -19,10 +19,15 @@ head and the base per [evidence.md](evidence.md) § Worktrees, so symbols resolv
 
 ## Body
 
-The overview first, then the walk through the code. Depth scales with the change: everything the PR adds, alters,
-or removes — and every part whose internals its behaviour depends on — goes to the bottom. Unchanged surroundings
-get one level of context: what they do for this change, in a line or a small diagram, linked to their code. A part
-the user asks to deep-dive, in `Request` or a follow-up, goes to the bottom too.
+The overview first, then the walk through the code. Depth follows the familiarity level in `Request`:
+- `new` — every part the PR touches goes to the bottom, from first principles, as SKILL.md asks;
+- `familiar` — everything the PR adds, alters, or removes, and every part whose internals its behaviour depends
+  on, goes to the bottom; unchanged surroundings get one level of context, what they do for this change, in a line
+  or a small diagram, linked to their code.
+
+When unsure whether a part is needed, include it: a fact the reader already knows costs a glance, a missing one
+costs a follow-up. A part the user asks to deep-dive, in `Request` or a follow-up, goes to the bottom at either
+level.
 
 1. **Why** — the problem from its source, quoted, then restated plainly; a trailing `Mismatch:` line lists the
    description-versus-diff facts, omitted when there are none.
