@@ -12,7 +12,8 @@ open questions. Tool output stays inside the subagent. Run independent subagents
 mechanical quick checks can run on a cheaper model; drafting, verifying, and reviewing need a strong one. When a step
 needs subagents and no subagent tool is available (nesting depth), stop before that step and return it to your
 invoker as a blocker: the step, the subagents it needs, and the fix — run this skill from a shallower level, or
-raise `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (default 3) and restart Claude Code. The subagents' work stays theirs.
+raise `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (default 3) in the environment Claude Code starts with, then
+start a new session. The subagents' work stays theirs.
 
 Inventory capabilities by purpose first: code intelligence (definitions, references, call hierarchy) per language
 touched; the project's own build, run, and test commands; structured and text search. A tool the harness loads on
