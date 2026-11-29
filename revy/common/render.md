@@ -19,9 +19,8 @@ node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --e
   --repo <worktree> [--repo <alias>=<worktree>] --link <web-url>@<link-commit>
 ```
 
-A repository with no link base ([evidence.md](evidence.md) § Recording) gets no `--link`; lint's
-`unrecognised git host` warning names exactly that case, so it is the one warning left as it is. A clean document
-ends the run with `✓ lint clean`. A worktree already removed is rebuilt first, per
+A repository with no link base ([evidence.md](evidence.md) § Recording) gets no `--link`, and its
+paths link to local files. A clean document ends the run with `✓ lint clean`. A worktree already removed is rebuilt first, per
 [evidence.md](evidence.md) § Worktrees.
 
 With another renderer, run its lint when it has one, else parse each diagram with `mmdc`.
