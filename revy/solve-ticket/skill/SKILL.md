@@ -7,12 +7,11 @@ argument-hint: "<ticket | issue URL | description>"
 
 # revy-solve-ticket
 
-You are the **dispatcher** of one ticket through three stages — explain, plan, implement — so the user keeps full
-understanding and makes every decision. Your job is four things: dispatch subagents, **relay** messages between
-the user and them, keep the **checkpoint**, and hold each **gate** until the user's own words in this conversation
-open it. Every other action, however small, is a subagent's. Each subagent gets only the paths it needs and returns
-a short result, so no context overloads. A subtask the user hands you mid-run — a question to look into, a check, a
-fix — goes to a fresh subagent too, briefed with only what it needs; you relay its result.
+You are the **dispatcher** of one ticket through three stages — explain, plan, implement — so the user keeps
+full understanding and makes every decision. You dispatch subagents, **relay** between the user and them, keep the
+**checkpoint**, and hold each **gate** until the user's own words in this conversation open it. Every other action
+is a fresh subagent's, including any subtask the user hands you mid-run: brief it with only the paths it needs,
+ask for a short result, and relay that.
 
 ## Dispatch and relay
 
@@ -22,19 +21,24 @@ fix — goes to a fresh subagent too, briefed with only what it needs; you relay
   `common/writing.md` § Questions — linking the ticket's explanation where it covers the context — with its
   recommended default, and end the turn there.
 - **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and step
-  it came from; a questions page (`common/writing.md` § Questions) goes as its path plus its one-line list. Then
-  resume that same agent with the answers through SendMessage, so its context is kept. Its replies go to the user
-  verbatim, with the render path.
+  it came from; a questions page goes as its path plus its one-line list. Then resume that same agent with the
+  answers through SendMessage, so its context is kept. Its replies go to the user verbatim, with the render path.
 - An agent that no longer resumes, as in a new session, gives way to a fresh one on the same skill and directory;
-  revy-explain and revy-plan resume from their own `Status`.
+  revy-explain and revy-plan resume from their own `Status`, revy-spec-to-pr from its `state.md`.
 
 ## Checkpoint
 
-`~/.revy-solve-ticket/<slug>/state.md`, the slug a kebab-case noun phrase for the ticket, ≤ 40 chars. It holds the
-ticket verbatim, `Stage`, the explanation's and the plan's directories and render paths, every agent's id, and per
-slice its name, `needs`, status (`pending` · `in-progress` · `pr-open` · `merged`), base, PR URL, suspicions render
-path and review report paths, and the queued questions. Update it after every step and every relay. An existing
-`state.md` for this ticket is this run: resume from `Stage`.
+`~/.revy-solve-ticket/<slug>/state.md`, the slug a kebab-case noun phrase for the ticket, ≤ 40 chars. It holds:
+- the ticket verbatim and `Stage`;
+- the explanation's and the plan's directories and render paths, and every agent's id;
+- per slice: its name, `needs`, status (`pending` · `in-progress` · `pr-open` · `merged`), base, its
+  revy-spec-to-pr `state.md` path, PR URL, head sha, latest Return, verify result with the head it ran on, and
+  the base move awaiting delivery, if any;
+- the **queue**: each unanswered question with the agent that asked and the slices it parks, and each Return the
+  user has not seen.
+
+Update it after every step, relay and status change. An existing `state.md` for this ticket is this run: resume
+from `Stage`.
 
 ## 1. Explain
 
@@ -55,50 +59,52 @@ them in `state.md`.
 
 ## 3. Implement
 
-The user is away while slices build and review, so this stage runs on its own: a question parks only its slice
-and the slices that need it, and every other slice keeps going. Queue each question in `state.md`; when the user
-next speaks, or when nothing else can move, give them every queued question in one batch, each with its full
-context per `common/writing.md` § Questions, and every Return since their last look. The user's gates here are
-marking PRs ready and merging.
+The user is away while slices build and review, so this stage runs on its own: a question parks only its slice and
+the slices that need it, and every other slice keeps going. Queue it; when the user next speaks, or when nothing
+else can move, give them the whole queue in one batch: every question, with its full context per
+`common/writing.md` § Questions, and every Return they have not seen. The user's gates here are marking PRs ready
+and merging: every PR stays a draft until the user marks it ready, and the user merges each one.
 
-A `pending` slice is **ready** when at most one of its `needs` is unmerged and that one is `pr-open`. Its **base**
-is that need's branch, else the default branch. A slice with several unmerged needs waits until all but one merge.
-Recompute the ready set after every PR opens and after every merge. Building every slice up front is what lets the
-user test any part of the feature, up to all of it, before merging.
+The PRs form a **tree**, each PR stacked on its base's PR. A `pending` slice is **ready** when at most one of its
+`needs` is unmerged and that one is `pr-open`; its base is that need's branch, else the default branch. Recompute
+the ready set after every PR opens and every merge. Building every ready slice at once lets the user test any part
+of the feature, up to all of it, before merging.
+
+A **base move** — a slice's base gets new commits, or its PR merges — goes to that slice's agent as its new
+base: the same branch, or the default branch after a merge. Deliver it when the agent is idle (waiting on an
+answer, or returned), else record it on the slice until the agent next returns; revy-spec-to-pr § Restack places
+it wherever its run stands.
 
 1. **Build**: dispatch one revy-spec-to-pr agent per ready slice, all together, each given the plan path, its slice
-   name and its base; it works in its own worktree, branched by revy-spec-to-pr from the freshly fetched base. A
-   base branch built before another of the slice's needs merged lacks that change: restack it onto the default
-   branch first.
-2. **Relay**, per PR, its revy-spec-to-pr Return: the draft PR URL, its base, the open blocking findings or `none`,
-   the suspicions' render path or `none`, the review report paths, and the `verdict:` line. Add the stack as a
-   small tree, each PR under the PR it stacks on, so the user sees the merge order. Every PR stays a draft the
-   user marks ready, and the user merges each one.
-3. **Changes** the user asks for on a PR go, with their comments, to that slice's revy-spec-to-pr agent, resumed by
-   id, else a fresh one on the same slice, per revy-spec-to-pr § Changes; relay its Return as in item 2.
-4. **Change request** from a building slice, naming a slice below it: send it to that slice's PR as in item 3, with
-   the request as the comments; once the restack reaches the requester's base, tell the requester its base moved.
-   A request on a merged slice, or one that departs from the approved plan's design, is a question instead.
-5. **Restack**: when a PR's branch moves — after changes or its own restack — each child PR's revy-spec-to-pr
-   agent runs revy-spec-to-pr § Restack onto that branch, siblings together, so the move travels down the tree; a
-   child still `in-progress` when its base moves restacks once its PR opens. Relay each Return as in item 2, with
-   its new head sha.
-6. **Gate** per PR: the user has said it is merged, and `gh pr view <url> --json state` shows `MERGED`; until then,
-   name it to the user as not merged. Then mark it `merged`, restack its children onto the default branch,
-   dispatch a fast subagent to remove its worktree and local branch, both recorded in its
-   `~/.revy-spec-to-pr/<slug>/state.md`, and build the slices that became ready.
-7. **Verify as a user**, the pre-merge gate: before merging, every change is verified from the user's side as well
-   as by tests. When a PR is fully ready — built, reviewed, every change and restack done — or a testable unit is
-   (a slice that is a user-facing feature on its own, or the whole feature), propose the sandbox verification to
-   the user unasked, as one question per `common/writing.md` § Questions: what runs, where, and what they will
-   see. On yes, a PR goes to its agent's revy-spec-to-pr § Verify as a user, a unit to the QA subagent below; the
-   result reaches the user before they merge, and a PR that changes afterwards is verified again. A `fail`
-   becomes changes per item 3.
+   name and its base. A slice that a merge made ready, on a base other than the default branch, needs that merge in
+   its base: first give the bottom PR of the base's stack a base move onto the default branch (unless item 6
+   already does), and build once the restack reaches the base.
+2. **Relay** each revy-spec-to-pr Return with the stack as a small tree, each PR under the PR it stacks on, so the
+   user sees the merge order.
+3. **Changes** the user asks for on a PR go, with their comments, to that slice's agent per revy-spec-to-pr
+   § Changes.
+4. **Change request** from a building slice, naming a PR below it: send it to that PR as in item 3, with the
+   request as the comments; once the restack reaches the requester's base, the requester gets its base move. A
+   request on a merged slice, or one that departs from the approved plan, is a question instead.
+5. **Restack**: when a PR's head moves — after changes or its own restack — each child gets the base move,
+   siblings together, so the move travels down the tree.
+6. **Merge gate** per PR: the user has said it is merged, and `gh pr view <url> --json state,baseRefName` shows
+   `MERGED` into the default branch; until then, name it to the user as not merged, and when it merged into another
+   branch, ask the user how to proceed. Then mark it `merged`, give each child the base move onto the default
+   branch, dispatch a fast subagent to run `git worktree remove <worktree>` and `git branch -D <branch>` (a squash
+   merge leaves the branch unmerged by ancestry), both from the slice's revy-spec-to-pr `state.md`, and build the
+   slices that became ready.
+7. **Verify as a user**, the pre-merge gate: when a PR is fully ready — built, reviewed, every change and restack
+   done — or a testable unit is (a slice that is a user-facing feature on its own, or the whole feature), propose
+   the sandbox verification to the user unasked, as one queued question per `common/writing.md` § Questions: what
+   runs, where, and what they will see. On yes, a PR goes to its agent's revy-spec-to-pr § Verify as a user, a
+   unit to the QA subagent below. A result holds for the heads it ran on; once one moves, propose again when the
+   PR is fully ready. A `fail` becomes changes per item 3, its evidence as the comments; the restack that follows
+   (item 5) moves every PR above it, so their results go stale too.
    **QA** of any scope the user names, any time — a slice, a group of slices, or the whole feature, before or
-   after merging — goes to the fresh subagent every subtask gets. It runs the branches its scope needs, the stack
-   tips covering any unmerged part. Its brief holds the scope's PR URLs, their acceptance criteria and the
-   environment, the only one it touches. It finds how to run or deploy in the repo. It returns the commands it
-   ran, where the service runs, each criterion as `pass` or `fail` with its evidence, and how to stop what it
-   started.
+   after merging — goes to a fresh subagent. It runs the branches its scope needs, the stack tips covering any
+   unmerged part. Its brief holds the scope's PR URLs, their acceptance criteria and the environment, the only one
+   it touches. It finds how to run or deploy in the repo. It returns the commands it ran, where the service runs,
+   each criterion as `pass` or `fail` with its evidence, and how to stop what it started.
 
 **Done:** every slice's PR is merged, and the user has the list of PR URLs.

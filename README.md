@@ -65,9 +65,10 @@ ready, § Verify as a user runs the plan's as-a-user checks in a local sandbox a
 reproduce it, in the PR body.
 
 Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, input, branch, worktree, base and base commit,
-each subagent's result) and the worktree the branch is built in. It returns the PR URL, its base, the open blocking
-findings (or `none`), the explanation of the review's unconfirmed suspicions (or `none`), the review report paths,
-and the review's `verdict:` line. Needs revy-review (and, for suspicions, revy-explain) installed, plus `gh`.
+PR URL and pushed head, verify results, each subagent's result) and the worktree the branch is built in. It returns
+the PR URL, its base and head, the open blocking findings (or `none`), the explanation of the review's unconfirmed
+suspicions (or `none`), the review report paths, and the review's `verdict:` line. Needs revy-review (and, for
+suspicions, revy-explain) installed, plus `gh`.
 
 ```
 ln -s "$PWD/revy/spec-to-pr/skill" ~/.claude/skills/revy-spec-to-pr
@@ -151,7 +152,7 @@ every decision:
 
 1. **Explain**: revy-explain in `task` mode; the user's questions land in its FAQ until they say they understand.
 2. **Plan**: revy-plan with the explanation as baseline; its questions are relayed to the user, later ones land in the plan's FAQ, until the user approves.
-3. **Implement**: a tree of stacked draft PRs from the plan's Delivery, built without waiting for merges, so the user can test any part of the feature, up to all of it, before merging. A slice is built, in parallel with the other ready ones, once at most one of its `needs` is unmerged and that one has an open PR, which becomes its base. The stage runs while the user is away: a question parks only its slice and waits in a batch for the user's return. A slice that needs a change below it gets that PR changed; changes to a PR restack its children; a merge (said by the user, confirmed by `gh`) restacks its children onto the default branch and frees the slices waiting on it. The user gets the stack as a tree, marks PRs ready, merges in that order, and can ask for QA of whatever they name: a slice, a group of slices, or the whole feature, before or after merging. Before any merge, the dispatcher proposes, unasked, verifying each fully ready PR or testable unit from the user's side in a sandbox, and the result reaches the user before they merge.
+3. **Implement**: a tree of stacked draft PRs from the plan's Delivery, built without waiting for merges, so the user can test any part of the feature, up to all of it, before merging. A slice is built, in parallel with the other ready ones, once at most one of its `needs` is unmerged and that one has an open PR, which becomes its base. The stage runs while the user is away: a question parks only its slice and the slices that need it, and waits in a batch for the user's return. A slice that needs a change below it gets that PR changed; changes to a PR restack its children; a merge (said by the user, confirmed by `gh`) restacks its children onto the default branch and frees the slices waiting on it. The user gets the stack as a tree, marks PRs ready, merges in that order, and can ask for QA of whatever they name: a slice, a group of slices, or the whole feature, before or after merging. Before any merge, the dispatcher proposes, unasked, verifying each fully ready PR or testable unit from the user's side in a sandbox, and the result reaches the user before they merge; it holds only for the head it ran on.
 
 The coordinator is a pure dispatcher: every other action, a mid-run subtask included, goes to a fresh subagent.
 Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer.
