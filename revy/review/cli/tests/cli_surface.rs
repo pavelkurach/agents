@@ -16,7 +16,8 @@ fn help_lists_every_command_and_succeeds() {
             .and(predicates::str::contains("\n  rules "))
             .and(predicates::str::contains("\n  check "))
             .and(predicates::str::contains("\n  sync "))
-            .and(predicates::str::contains("\n  comments ")),
+            .and(predicates::str::contains("\n  comments "))
+            .and(predicates::str::contains("\n  next ")),
     );
 }
 

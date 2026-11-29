@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// One problem found in an input, located as `path:line` or `file: json.path`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +44,17 @@ macro_rules! deserialize_from_str {
     )+};
 }
 pub(crate) use deserialize_from_str;
+
+/// Serializes as the JSON string its `as_str` gives, the inverse of `deserialize_from_str`.
+macro_rules! serialize_as_str {
+    ($($ty:ty),+) => {$(
+        impl Serialize for $ty {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.as_str())
+            }
+        }
+    )+};
+}
 
 /// A numbered id: `<prefix><k>`, or `<reviewer><sep><k>` for ids a reviewer owns.
 macro_rules! numbered_id {
@@ -267,6 +278,11 @@ impl Sha {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The first 7 characters, as review directories name a revision.
+    pub fn short(&self) -> &str {
+        self.0.get(..7).unwrap_or(&self.0)
+    }
 }
 
 impl FromStr for Sha {
@@ -281,6 +297,7 @@ impl FromStr for Sha {
 }
 
 deserialize_from_str!(RepoPath, Site, Text, Sha);
+serialize_as_str!(Text, Sha);
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "PathBuf")]
@@ -289,6 +306,12 @@ pub struct AbsolutePath(PathBuf);
 impl AbsolutePath {
     pub fn as_path(&self) -> &Path {
         &self.0
+    }
+}
+
+impl Serialize for AbsolutePath {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
     }
 }
 
@@ -304,7 +327,7 @@ impl TryFrom<PathBuf> for AbsolutePath {
 }
 
 /// The coordinator's per-review decision for one specialist.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Decision {
     /// `"dispatched"`
@@ -314,7 +337,7 @@ pub enum Decision {
 }
 
 /// How deep the coordinator reviews this change; it fixes how many lens reviewers run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Level {
     /// One reviewer drawing all four lenses, steered by the coordinator's focus note.
@@ -344,8 +367,18 @@ impl Level {
     }
 }
 
+impl FromStr for Level {
+    type Err = String;
+    fn from_str(raw: &str) -> Result<Self, String> {
+        [Self::Full, Self::Focused, Self::Light]
+            .into_iter()
+            .find(|level| level.as_str() == raw)
+            .ok_or_else(|| format!("`{raw}` is not one of full, focused, light"))
+    }
+}
+
 /// The coordinator's depth decision, with the reason the owner sees in report.md.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Depth {
     pub level: Level,
@@ -353,8 +386,8 @@ pub struct Depth {
 }
 
 /// The review round: the first reviews the whole change, each fix round only its fixes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "NonZeroU32")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(from = "NonZeroU32", into = "NonZeroU32")]
 pub enum Round {
     First,
     /// Round 2 or later.
@@ -381,13 +414,36 @@ impl From<NonZeroU32> for Round {
     }
 }
 
-/// The fields of `state.json` the helper reads; `mode` steers only the skill.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+impl From<Round> for NonZeroU32 {
+    fn from(round: Round) -> Self {
+        match round {
+            Round::First => Self::MIN,
+            Round::Fix(FixRound(round)) => round,
+        }
+    }
+}
+
+/// The fix loop's cap (SKILL.md 4a): round 5 fixes nothing, so no round follows it.
+const LAST_ROUND: u32 = 5;
+
+/// Whether the change is the owner's own (the fixer may fix it) or someone else's PR/MR.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+pub enum Mode {
+    #[serde(rename = "self")]
+    Own,
+    #[serde(rename = "team")]
+    Team,
+}
+
+/// `state.json`: the change under review, its round and the coordinator's decisions.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct State {
     pub repo: AbsolutePath,
     pub target: Text,
     pub base: Sha,
     pub head: Sha,
+    /// Steers only the skill; `next` carries it into the next round.
+    pub mode: Mode,
     /// Gate items are accounted only in the first round.
     pub round: Round,
     /// This skill's directory: its `rules/` and `reviewers/` (specialists) load first.
@@ -409,6 +465,40 @@ impl State {
                 Decision::Dispatched => None,
             })
             .collect()
+    }
+
+    /// The fix round that reviews `head..fixes` at `depth`, keeping round 1's target, repo,
+    /// mode, skill and specialists. Errors are `(json path, message)`.
+    pub fn next(&self, fixes: Sha, depth: Depth) -> Result<Self, (&'static str, String)> {
+        let round = NonZeroU32::from(self.round);
+        if round.get() >= LAST_ROUND {
+            return Err((
+                "round",
+                format!("{round} is the last round; the loop stops there, so start no next round"),
+            ));
+        }
+        let Some(specialists) = self.specialists.clone() else {
+            return Err((
+                "specialists",
+                "missing; the next round carries round 1's decisions".to_owned(),
+            ));
+        };
+        Ok(Self {
+            repo: self.repo.clone(),
+            target: self.target.clone(),
+            base: self.head.clone(),
+            head: fixes,
+            mode: self.mode,
+            round: round.saturating_add(1).into(),
+            skill: self.skill.clone(),
+            specialists: Some(specialists),
+            depth: Some(depth),
+        })
+    }
+
+    /// The review directory's name, `<base7>..<head7>`.
+    pub fn dir_name(&self) -> String {
+        format!("{}..{}", self.base.short(), self.head.short())
     }
 }
 

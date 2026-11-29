@@ -1,4 +1,4 @@
-//! The imperative edge: git subprocesses and file reads.
+//! The imperative edge: git subprocesses and file reads and writes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -155,6 +155,35 @@ pub fn test_source(repo: &Path, proof: &Proof) -> Result<Option<TestSource>, She
     Ok(proof::source(&proof.test, file.as_deref(), &diff))
 }
 
+/// The full sha of the commit `rev` names, or `None` when it names no commit.
+pub fn commit(repo: &Path, rev: &str) -> Result<Option<Sha>, ShellError> {
+    let peeled = format!("{rev}^{{commit}}");
+    git(repo, &["rev-parse", "--verify", "--quiet", &peeled])?
+        .ok()
+        .map(|sha| sha.trim().parse().map_err(ShellError::Usage))
+        .transpose()
+}
+
+/// Whether `ancestor` is `descendant` or one of its ancestors.
+pub fn is_ancestor(repo: &Path, ancestor: &Sha, descendant: &Sha) -> Result<bool, ShellError> {
+    let args = [
+        "merge-base",
+        "--is-ancestor",
+        ancestor.as_str(),
+        descendant.as_str(),
+    ];
+    match git(repo, &args)? {
+        Ok(_) => Ok(true),
+        // `--is-ancestor` answers no with a bare exit 1; anything on stderr is a real failure.
+        Err(stderr) if stderr.is_empty() => Ok(false),
+        Err(stderr) => Err(ShellError::Git {
+            repo: repo.to_path_buf(),
+            args: args.join(" "),
+            stderr,
+        }),
+    }
+}
+
 pub fn read(path: &Path) -> Result<String, ShellError> {
     std::fs::read_to_string(path).map_err(|source| ShellError::Read {
         path: path.to_path_buf(),
@@ -164,6 +193,30 @@ pub fn read(path: &Path) -> Result<String, ShellError> {
 
 pub fn write(path: &Path, text: &str) -> Result<(), ShellError> {
     std::fs::write(path, text).map_err(|source| ShellError::Write {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+pub fn copy(from: &Path, to: &Path) -> Result<(), ShellError> {
+    std::fs::copy(from, to)
+        .map(drop)
+        .map_err(|source| ShellError::Write {
+            path: to.to_path_buf(),
+            source,
+        })
+}
+
+/// Creates `dir`, failing when it already exists.
+pub fn create_dir(dir: &Path) -> Result<(), ShellError> {
+    std::fs::create_dir(dir).map_err(|source| ShellError::Write {
+        path: dir.to_path_buf(),
+        source,
+    })
+}
+
+pub fn canonical(path: &Path) -> Result<PathBuf, ShellError> {
+    std::fs::canonicalize(path).map_err(|source| ShellError::Read {
         path: path.to_path_buf(),
         source,
     })

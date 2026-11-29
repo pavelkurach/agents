@@ -43,11 +43,12 @@ rerunning proofs. Tear both down before replying.
    exactly the `breaks` input and asserts the outcome `breaks` calls wrong: drop it then, `refuted_by` the code
    that produced the right outcome, quoted. Every other finding is walked only.
 4. **Proofs.** A kept finding takes one `proof` of the findings merged into it. Unless `fix` (the fixer reruns every
-   proof test-first), rerun each at its own commit in `verify-run` (`git checkout --force --detach <commit>`) and write
-   the output you saw as its `head`; a proof that no longer fails leaves its finding without `proof`. Then tear down
-   your own two workspaces (a branch checked out in a worktree cannot be deleted), and delete each `revy/<h>/proofs-*`
-   branch (`git -C <repo> branch --list 'revy/<h>/proofs-*'`, `<h>` = the first 7 characters of head) that contains no
-   kept proof's commit (`git -C <repo> branch --contains <commit>`), with `git -C <repo> branch -D`.
+   proof test-first), rerun each at its own commit in `verify-run` (`git -C <review dir>/scratch/verify-run checkout
+   --force --detach <commit>`) and write the output you saw as its `head`; a proof that no longer fails leaves its
+   finding without `proof`. Then tear down your own two workspaces (a branch checked out in a worktree cannot be
+   deleted), and delete each `revy/<h>/proofs-*` branch (`git -C <repo> branch --list 'revy/<h>/proofs-*'`, `<h>` = the
+   first 7 characters of head) that contains no kept proof's commit (`git -C <repo> branch --contains <commit>`), with
+   `git -C <repo> branch -D`.
 5. **Account** for every reviewer finding, confirmed investigator finding and gate item exactly once: in one kept
    finding's `merged_from`, or in `dropped`.
 

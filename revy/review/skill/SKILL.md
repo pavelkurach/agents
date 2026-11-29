@@ -6,10 +6,10 @@ description: Review a change for what it breaks — a PR/MR (number or URL), a c
 # revy-review
 
 You coordinate; subagents do the work. Your own actions: resolving the target (`git rev-parse`, `git merge-base`,
-`git stash create`, `git status`, `git worktree list`, the snapshot commit), writing `state.json`, running
-`revy-review` commands, creating and deleting files in review directories, finding
-(`git branch --contains <commit> --list 'revy/*/proofs-*'`) and deleting proofs branches, talking to the owner,
-and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
+`git stash create`, `git status`, `git worktree list`, the snapshot commit; each as `git -C <repo>`), writing
+`state.json`, running `revy-review` commands, creating and deleting files in review directories, finding
+(`git -C <repo> branch --contains <commit> --list 'revy/*/proofs-*'`) and deleting proofs branches, talking to the
+owner, and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
 and running tests go to a subagent, so your context holds only state and results.
 
 Dispatch each subagent with your harness's mechanism: tell it to read the named brief (in this skill's directory)
@@ -19,6 +19,10 @@ expected output (rate limit, crash) is dispatched once more with the same brief,
 exists, to redo only what is missing. You alone talk to the owner; subagents run to the end. With no subagent tool
 (this run is itself nested too deep to dispatch), run each brief yourself instead, in the order and with the inputs its
 dispatch names, a parallel wave one brief after another, writing the output each would write; revy-explain likewise.
+Run every command of a brief in that brief's own workspace (`git -C <workspace>`, or `cd` into it); only the fixer's
+brief touches `<repo>`'s checkout. After every fixer, and in that fallback after every brief, confirm
+`git -C <repo> branch --show-current` prints `<branch>` (once set, Target and state); when it does not, the loop
+stops on `wrong branch: <what is checked out>`, as on the fixer's reply (4a step 3).
 
 | Tier | Model | Roles |
 |---|---|---|
@@ -61,9 +65,10 @@ lookup, so it finds the branch), and that commit is head (the final summary name
 
 Review directory: `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/`, where `<repo name>` is the basename of
 the main worktree (the parent of `git -C <repo> rev-parse --path-format=absolute --git-common-dir`), so every
-worktree of one repository shares it; `<slug>` is `pr-<number>` for a PR (`mr-<number>` for a GitLab MR), else
-`target` with `/` → `-`, kept by every later review of the change; `<base7>`, `<head7>` are the first 7 characters
-of each sha.
+worktree of one repository shares it; `<slug>` is `pr-<number>` for a PR (`mr-<number>` for a GitLab MR); for a
+range `<A>..<B>`, from the branch, never the range: `<B>` when it names a branch, else the branch checked out at `<B>`
+(for `HEAD`, the current one), else `<B>`'s short sha; else `target`; `/` → `-` in each, and every later review of
+the change keeps it; `<base7>`, `<head7>` are the first 7 characters of each sha.
 An existing one is this review: resume it (the owner may have curated report.md). Scratch files and builds go
 under its `scratch/`. At the end of the review (with `fix`: of the loop), once the last subagent using it has
 replied, `git -C <repo> worktree remove --force` each worktree still under `scratch/`, then delete `scratch/`. No
@@ -173,13 +178,12 @@ review, fix, re-review, fix …. Every round still runs steps 2 and 3, since the
 3. **Decide.** Another round follows when the fixer's reply has a blocking finding with any `fixed` outcome, or a
    non-blocking one in a round that was not `light`. Otherwise the loop stops; a `wrong branch` reply stops it too,
    and `summary.md`'s verdict is `not ready` with that line under `## Open`.
-4. **Next round.** Review the fix range `<commit before the fixes>..<round commit>` as its base and head, never the
-   whole change again; impact is still traced repo-wide. Its directory is named by that range (Review directory),
-   beside round 1's, and gets `capabilities.md`, `rules.txt` and
-   `problem.json` copied in whole (reviewers use its statement and criteria) and `fix-suite.md` as `baseline.md`; its
-   `state.json` has round 1's `target`, `round` + 1 and round 1's `specialists`, each dispatched with round 1's files.
+4. **Next round.** Review only the fix range `<this round's head>..<round commit>`, never the whole change again;
+   impact is still traced repo-wide.
    Depth follows what this round fixed, first match: `full`, why `contract change: <fixer's line>`; `focused`, why
-   `blocking fixed: <titles>`; `light`, why `only minor fixes`. The `focus` names `<this round's dir>/verified.json`
+   `blocking fixed: <titles>`; `light`, why `only minor fixes`. From this round's directory, `revy-review next
+   <round commit> --depth <level> --why "<why>"` creates the next round's and prints its path; its specialists are
+   round 1's, each dispatched with round 1's files. The `focus` names `<this round's dir>/verified.json`
    and, per fixed finding, its id and regression test, or `fixed, no test` and the fixer's line on what changed; never
    the findings left open. Go to step 1 (Reviewers).
 

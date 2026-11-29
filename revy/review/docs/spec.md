@@ -71,16 +71,18 @@ principles, the file formats with what `revy-review check` enforces, and why the
 
 ## Review directory
 `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"), named by the main worktree so
-every worktree of a repository shares it. A PR's slug is its number (`pr-<number>`, `mr-<number>`), so its URL and
-its bare number find the same reviews. New revisions get a new directory, so nothing is overwritten or renamed. It
-holds `state.json`, `rules.txt`, `capabilities.md`, `baseline.md`, `fix-suite.md`, `problem.json`, `reviews/<n>.json`,
-`investigations/<n>.json`, `verified.json`, `report.md`, `questions-<n>.md` (owner questions too long for chat),
-`summary.md` (fix mode's final summary, in round 1's directory) and `scratch/` (worktrees and builds, deleted when the
-review is done). The helper reads none of `rules.txt`, `capabilities.md`, `baseline.md` or `fix-suite.md`.
+every worktree of a repository shares it. A PR's slug is its number (`pr-<number>`, `mr-<number>`), so its URL and its
+bare number find the same reviews; a range's comes from its branch (`<B>`, the branch checked out at `<B>`, or `<B>`'s
+short sha), never the range, so `<base>..HEAD` nests no range in the path. New revisions get a new directory, so nothing
+is overwritten or renamed. It holds `state.json`, `rules.txt`, `capabilities.md`, `baseline.md`, `fix-suite.md`,
+`problem.json`, `reviews/<n>.json`, `investigations/<n>.json`, `verified.json`, `report.md`, `questions-<n>.md` (owner
+questions too long for chat), `summary.md` (fix mode's final summary, in round 1's directory) and `scratch/` (worktrees
+and builds, deleted when the review is done). The helper parses none of `rules.txt`, `capabilities.md`, `baseline.md` or
+`fix-suite.md`; `next` only copies them.
 
-Every command takes an optional `[dir]`, default the current directory, and reads `<dir>/state.json`. `skill` in
-it is the skill's directory: the helper resolves the rules and specialist folders from it, so the layout lives in
-one place and `rules` and `check` see the same sources.
+Every command but `next` takes an optional `[dir]`, default the current directory, and reads `<dir>/state.json`.
+`skill` in it is the skill's directory: the helper resolves the rules and specialist folders from it, so the layout
+lives in one place and `rules` and `check` see the same sources.
 
 ## Formats and what `check` enforces
 All JSON, UTF-8. `site` = `"path:line"`, repo-relative, line at head; `check` rejects a site that names no line of its
@@ -92,7 +94,7 @@ non-blank `cause`.
   (`level`, non-blank `why`) is required once any `reviews/*.json` or `investigations/*.json` exists, or `verified.json`
   outside a gate stop; its level sets L (`full` 4, `focused` 2, `light` 1). `specialists` is required once any review
   exists: exactly one decision per loaded specialist, no unknown name, a non-blank reason per skip, no skip of an
-  `always` one. `mode` steers only the skill.
+  `always` one. `mode` (`self` | `team`) steers only the skill.
 - **`problem.json`** (`problem.md`): at least one criterion, unique `C<k>` ids, and evidence on every `met` or `partly`
   one; `check` recomputes `blocks` (any core criterion, one with a quote, `not_met`, or every criterion `not_met` or
   `partly`; `unverifiable` never blocks) and rejects a mismatch; `scope_creep` ids are `S<k>`, unique, each with
@@ -178,5 +180,11 @@ proofs.
   (extended: `<built-in file> + <owner file>`) with its own index indented two spaces below it.
 - `check [dir]`: validates every file present and the accounting across them (Formats above).
 - `sync [dir]`, `comments [dir]`: as in report.md and comments above.
+- `next <round commit> --depth <full|focused|light> --why "<why>"`, run from a round's directory: creates the next
+  fix round's directory `<head7>..<fix7>` beside it, with `capabilities.md`, `rules.txt` and `problem.json` (reviewers
+  use its statement and criteria) copied in, `fix-suite.md` as `baseline.md`, and `state.json` = this one's `repo`,
+  `target`, `mode`, `skill` and `specialists`, `base` = its `head`, `head` = the commit's full sha, `round` + 1 and the
+  given `depth`; prints its path. It refuses a missing file, a commit that is unknown or does not descend from
+  `head`, a `round` of 5 (the loop's last), state without `specialists`, and an existing target directory.
 
 Errors are precise and actionable; the skill routes each to the subagent that wrote its file.
