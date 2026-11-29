@@ -132,7 +132,10 @@ forms of [writing.md](writing.md) § Markup contract. Also:
 - inside a function: the symbol plus the literal or match arm;
 - config keys, doc headings, flags: `path · key`;
 - generated code: the generator input;
-- history: `commit <sha>`, `PR #<n>`, `issue #<n>`, an ADR's path.
+- history: `commit <sha>`, `PR #<n>`, `issue #<n>`, an ADR's path;
+- a dependency or the language's standard library: an alias for its source tree, handed to the renderer as a
+  repository — `mio:src/sys/unix/mod.rs:L28`, `std:std/src/sys/io/error/unix.rs::decode_error_kind`;
+- a source the reader cannot open locally, cited for reference only: `external:<path>`.
 
 ## Recording
 

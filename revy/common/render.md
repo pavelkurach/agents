@@ -34,8 +34,9 @@ SKILL.md and follows it. Give it:
 - `<dir>/log.md` as the evidence ledger (§ `Evidence`);
 - per repository, the studied revision's worktree as its root (`--repo`; [evidence.md](evidence.md) § Worktrees,
   rebuilt when gone; the checkout itself while no revision is fixed yet), with its alias when there are several,
-  and its link base, when it has one, as `<web-url>@<link-commit>` (`--link`; [evidence.md](evidence.md)
-  § Recording);
+  and its link base, when it has one, as `<web-url>@<link-commit>` (`--link`, one plain and one per other alias,
+  `--link <alias>=<web-url>@<sha>`; [evidence.md](evidence.md) § Recording);
+- each dependency or toolchain source the ledger cites, as `--repo <alias>=<its source path>`;
 - per repository whose root is a worktree, the user's own checkout as `--local-root [<alias>=]<checkout>`, so
   open-locally links outlive the worktree; with no link base, these local links are the page's only code links;
 - each FAQ entry collapsed;

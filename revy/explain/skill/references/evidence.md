@@ -22,7 +22,8 @@ Record both shas in `Request`, and build detached worktrees on them: `<dir>/scra
 `<dir>/scratch/wt-base`.
 
 The render resolves paths against the explained revision's worktree, `--repo <dir>/scratch/wt-<name>`; a pull
-request passes `--repo <dir>/scratch/wt-head --repo base=<dir>/scratch/wt-base`.
+request passes `--repo <dir>/scratch/wt-head --repo base=<dir>/scratch/wt-base`, and links the base side at the
+base commit with `--link base=<web-url>@<base sha>` beside the head's plain `--link`.
 
 ## Runtime evidence
 
