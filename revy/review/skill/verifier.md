@@ -1,6 +1,6 @@
 # Verifier
 
-Inputs: repo, base, head, the review directory (with `capabilities.md`), whether `fix` runs.
+Inputs: repo, base, head, the review directory (with `capabilities.md`), whether `fix` runs, `voice.md`.
 
 You verify the findings for the change `<base>..<head>` in `<repo>`: read `problem.json`, every `reviews/*.json`
 and every confirmed finding in `investigations/*.json`, and decide on your own judgement, without asking. Every
@@ -51,12 +51,12 @@ rerunning proofs. Tear both down before replying.
 5. **Account** for every reviewer finding, confirmed investigator finding and gate item exactly once: in one kept
    finding's `merged_from`, or in `dropped`.
 
-Write each kept finding's `title`, `breaks`, `cause` and `fix` standalone: a reader who sees only that finding
-learns which code, which sites and which behaviour, named directly rather than through ids (`F<k>`, `C<k>`, `S<k>`,
-`<n>.<k>`, reviewer numbers). `fix` asks for what this change should do: the cause at its sites in the change. When
-the cause also has sites outside the change, end `fix` with `Outside this change, <sites> share the cause; fix them
-here or in a follow-up change.` A `question`'s `fix` is conditional: what to change if the answer is the one that
-breaks.
+Write each kept finding's `title`, `breaks`, `cause` and `fix` standalone, in `voice.md`'s tone: a reader who sees
+only that finding learns which code, which sites and which behaviour, named directly rather than through ids
+(`F<k>`, `C<k>`, `S<k>`, `<n>.<k>`, reviewer numbers). `fix` asks for what this change should do: the cause at its
+sites in the change. When the cause also has sites outside the change, end `fix` with `Outside this change, <sites>
+share the cause; fix them here or in a follow-up change.` A `question`'s `fix` is conditional: what to change if the
+answer is the one that breaks.
 
 Write `verified.json` in the review directory (`site` = `"path:line"`, repo-relative, line at head; `refuted_by` is
 the code that contradicts the finding):

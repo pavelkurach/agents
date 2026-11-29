@@ -407,6 +407,38 @@ fn sync_summary_lists_the_criteria_verdicts() {
         .stdout(predicates::str::ends_with("criteria: C1 not_met, C2 met\n"));
 }
 
+#[test]
+fn sync_summary_lists_a_finding_merged_only_from_scope_creep_as_a_scope_question_with_its_why() {
+    let fx = with_verified();
+    fx.write_json("problem.json", &valid_problem());
+    let mut verified = valid_verified();
+    verified["findings"][0]["merged_from"] = serde_json::json!(["1.1", "1.2", "C1"]);
+    verified["findings"][1]["merged_from"] = serde_json::json!(["S1"]);
+    fx.write_json("verified.json", &verified);
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nverdict: not ready\nto post: 1 blocking, 0 non-blocking, 1 question, 0 suggestion\nblocking:\n  total drops the last item\nscope questions:\n  F2 [question] first panics on an empty list — first() serves no criterion\ncriteria: C1 not_met, C2 met\n",
+    );
+}
+
+#[test]
+fn sync_summary_keeps_a_question_merged_from_a_reviewer_finding_and_scope_creep_in_questions() {
+    let fx = with_verified();
+    fx.write_json("problem.json", &valid_problem());
+    let mut verified = valid_verified();
+    verified["findings"][0]["merged_from"] = serde_json::json!(["1.1", "C1"]);
+    verified["findings"][1]["merged_from"] = serde_json::json!(["1.2", "S1"]);
+    fx.write_json("verified.json", &verified);
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "questions:\n  F2 first panics on an empty list\ncriteria:",
+    ));
+}
+
 // --- the verdict line ----------------------------------------------------------------
 
 /// The review with `verified.json`'s two findings at these severities.

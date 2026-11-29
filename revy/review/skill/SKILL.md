@@ -6,9 +6,10 @@ description: Review a change for what it breaks — a PR/MR (number or URL), a c
 # revy-review
 
 You coordinate; subagents do the work. Your own actions: resolving the target (`git rev-parse`, `git merge-base`,
-`git stash create`, `git status`, `git worktree list`, the `fix` snapshot commit), writing `state.json`, running
-`revy-review` commands, creating and deleting files in review directories, deleting proofs branches, talking to
-the owner, and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
+`git stash create`, `git status`, `git worktree list`, the snapshot commit), writing `state.json`, running
+`revy-review` commands, creating and deleting files in review directories, finding
+(`git branch --contains <commit> --list 'revy/*/proofs-*'`) and deleting proofs branches, talking to the owner,
+and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
 and running tests go to a subagent, so your context holds only state and results.
 
 Dispatch each subagent with your harness's mechanism: tell it to read the named brief (in this skill's directory)
@@ -51,13 +52,15 @@ PR/MR. Ask if unclear.
 The fixer commits on the reviewed branch. So with `fix`, before step 0 (without it, before a fixer the owner asks
 for), find the worktree whose checked-out branch's `HEAD` is the target's head commit
 (`git -C <repo> worktree list --porcelain`; no target: the current one). It is `<repo>` from then on; when none
-has it, stop and tell the owner to check the change out. With `fix`, its uncommitted tracked changes are then
-committed there as `wip: revy-review snapshot`, and that commit is head (the final summary names it).
+has it, stop and tell the owner to check the change out. With `fix`, or when `head` is a `git stash create`
+commit, its uncommitted tracked changes are committed there as `wip: revy-review snapshot` (for a stash `head`,
+before the lookup, so it finds the branch), and that commit is head (the final summary names it).
 
 Review directory: `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/`, where `<repo name>` is the basename of
 the main worktree (the parent of `git -C <repo> rev-parse --path-format=absolute --git-common-dir`), so every
-worktree of one repository shares it; `<slug>` is `target` with `/` → `-`, kept by every later review of the
-change; `<base7>`, `<head7>` are the first 7 characters of each sha.
+worktree of one repository shares it; `<slug>` is `pr-<number>` for a PR (`mr-<number>` for a GitLab MR), else
+`target` with `/` → `-`, kept by every later review of the change; `<base7>`, `<head7>` are the first 7 characters
+of each sha.
 An existing one is this review: resume it (the owner may have curated report.md). Scratch files and builds go
 under its `scratch/`. At the end of the review (with `fix`: of the loop), once the last subagent using it has
 replied, `git -C <repo> worktree remove --force` each worktree still under `scratch/`, then delete `scratch/`. No
@@ -84,8 +87,8 @@ Done when `capabilities.md` is final, the baseline is dispatched, the gate has r
 `blocks: true` in `check`'s `problem.json` line stops the review here: dispatch the verifier (step 2) on the gate
 items alone, run `sync`, and relay its summary (with `fix`: to no one yet).
 - Self mode: offer to fix them; with `fix`, fix them unasked. One fixer (4a step 2), once, takes this gate-only
-  `verified.json`, where the verifier merged the gate items into `F<k>` findings; every finding merged only from
-  `S<k>` items is excluded. Then review `base..<new head>` from step 0 in its own directory, with `capabilities.md`
+  `verified.json`, where the verifier merged the gate items into `F<k>` findings, minus the scope questions
+  (4a step 1). Then review `base..<new head>` from step 0 in its own directory, with `capabilities.md`
   copied in and, of setup, only its `baseline` part. That review is round 1 of the loop (`round` 1; 4a's 5-round cap
   counts from it). When its gate still blocks, stop: its findings and its `sync` verdict go to the final summary.
 - Team mode: ask whether to run the deep review anyway. If so, delete `verified.json` and `report.md` and go on
@@ -128,7 +131,7 @@ Done when every adversary and investigator dispatched has returned and `check` i
 
 ## 2. Verify
 Dispatch one verifier with `verifier.md`, `strong`, also when no review holds a finding: it writes `verified.json`.
-Inputs: repo, base, head, the review directory, whether `fix` runs.
+Inputs: repo, base, head, the review directory, whether `fix` runs, `voice.md`.
 
 Done when `check` is clean.
 
@@ -150,8 +153,10 @@ Without `fix`, step 3's summary and the explanation are the delivery; when the o
 all except F4"), run the loop below from its step 1 with their exclusions. With `fix`, the loop runs on its own:
 review, fix, re-review, fix …. Every round still runs steps 2 and 3, since the fixer works from that round's
 `verified.json` and `report.md`. Per round:
-1. **Questions.** Dispatch together one investigator in question mode per `question` finding (the `questions:` list
-   `revy-review sync` prints), `top`; inputs: repo, base, head, the review directory, its finding id, `n` = `q<k>`.
+1. **Questions.** Each of `sync`'s `scope questions:` (in the change at all? split it?) is the owner's: it goes
+   straight to the summary's `needs owner` with its question and joins the exclusions, no investigator, no fixer.
+   Dispatch together one investigator in question mode per `question` finding (`sync`'s `questions:` list),
+   `top`; inputs: repo, base, head, the review directory, its finding id, `n` = `q<k>`.
    Confirmed: its reply's severity, input and wrong outcome go to the fixer. Otherwise its one-line answer stands:
    when it rests on a fact the code does not show (an invariant, a guarantee a caller gives), it goes to the fixer as
    an answered question, to state as a comment where the code relies on it; else its id joins the exclusions.
@@ -177,26 +182,29 @@ revision is `head` in its round's `state.json`), each suspicion explained as a f
 it; when revy-explain is missing or fails, the final summary gives the reason (no question to the owner).
 
 Then delete every `revy/<h>/proofs-*` branch, `<h>` each round's head7: the fixer ported their tests. Keep only a
-branch holding the proof of a finding still open (listed, or not reproduced); the summary names it.
+branch holding the proof of a finding still open (listed, or not reproduced); for `proof conflicts`, the branch
+containing the reply's commit is the summary's `kept branch`.
 
 Done when round 1's review directory holds the final summary, `summary.md`, which callers such as other skills
-read, and the owner has its path. Its verdict covers what is left open, from every fixer's reply lines
-`<F<k>> [<severity>] …: listed — …` or `not reproduced`, round 5's findings and the unresolved suspicions: `not
+read, and the owner has its path. `## Open` lists what is left: every fixer reply line `listed`, `not reproduced`
+or `fixed, not reproducible here` (unverified), the scope questions, round 5's findings (its report.md's
+`### F<k>` blocks) and the unresolved suspicions. The verdict counts every `## Open` item at its severity: `not
 ready` on any blocking one or any suspicion, else `ready after minor fixes` on any non-blocking one, else `ready`.
-Round 5's findings are its report.md's `### F<k>` blocks. Its shape, ids as `<round>/F<k>`, an empty section reading
-`- none`:
+The summary's shape, ids as `<round>/F<k>`, an empty section reading `- none`:
 
 ```
 verdict: <ready | ready after minor fixes | not ready>
 
 ## Rounds
-- snapshot <sha>: `git reset --soft HEAD~1` undoes it             (only when one was made)
+- snapshot <sha> holds your uncommitted work as it was at the start   (only when one was made)
+  `git rebase --onto <sha>^ <sha>` drops it and keeps the fixes; `git cherry-pick --no-commit <sha>` then
+  restores it uncommitted
 - gate fix: fixed <ids>; commit <sha>                              (only after a blocking gate)
 - <k>: <depth> — <why>; fixed <ids> | nothing; commit <sha | none>
 
 ## Open
 - suspicion: <claim> — check: <check>; explained: <render path | why not>
-- needs owner: <id> [<severity>] <title> — <the fixer's choice, as an owner question>
+- needs owner: <id> [<severity>] <title> — <the fixer's choice or the scope question, as an owner question>
 - not reproduced | fixed, not reproducible here: <id> [<severity>] <title>
 - out of scope: <id> [<severity>] <title>
 - proof conflicts: <id> [<severity>] <title> — kept branch <name>

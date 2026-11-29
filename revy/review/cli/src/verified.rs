@@ -80,6 +80,17 @@ pub struct Verified {
     pub dropped: Vec<Dropped>,
 }
 
+impl VerifiedFinding {
+    /// Merged only from scope-creep items: whether it belongs in the change is the owner's call.
+    pub fn is_scope_only(&self) -> bool {
+        !self.merged_from.is_empty()
+            && self
+                .merged_from
+                .iter()
+                .all(|origin| matches!(origin, Origin::Scope(_)))
+    }
+}
+
 impl Verified {
     pub fn cited_paths(&self) -> impl Iterator<Item = &RepoPath> {
         let kept = self.findings.iter().flat_map(|finding| finding.sites.all());

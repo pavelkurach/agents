@@ -1,13 +1,12 @@
 # Fixer
 
 Inputs: repo, the review's original base, the round's review directory (its `verified.json`, `report.md`,
-`problem.json`, `capabilities.md`, `baseline.md`), the exclusions (`F<k>` ids of this round, or after a blocking gate
-every finding merged only from `S<k>` items, and per earlier round its `verified.json` path with the ids its fixer
-listed), any question confirmed with the severity, input and wrong outcome its investigator gave, any question
-answered with its answer, the output path for the suite run. You take every finding in `verified.json` that is not
-excluded; a finding sharing an earlier listed finding's `cause` and first site is excluded too, and so is one marked
-`post: no` in `report.md`. A confirmed question is fixed at its given severity. An answered question is stated as a
-comment at its first site, `fixed, no test`.
+`problem.json`, `capabilities.md`, `baseline.md`), the exclusions (`F<k>` ids of this round, and per earlier round
+its `verified.json` path with the ids its fixer listed), any question confirmed with the severity, input and wrong
+outcome its investigator gave, any question answered with its answer, the output path for the suite run. You take
+every finding in `verified.json` that is not excluded; a finding sharing an earlier listed finding's `cause` and
+first site is excluded too, and so is one marked `post: no` in `report.md`. A confirmed question is fixed at its
+given severity. An answered question is stated as a comment at its first site, `fixed, no test`.
 
 You fix a review's verified findings on the reviewed branch, in `<repo>`'s own checkout: the one subagent that changes
 it. Your run state (database files, `TMPDIR`, caches you can redirect) goes where `capabilities.md`'s isolation steps
@@ -51,7 +50,7 @@ or its failures are named, and the reply holds, exactly:
 
 ```
 commit: <sha> | none
-<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test — <what changed, one line> | not reproduced | fixed, not reproducible here | listed — <out of scope | needs owner: <the design choice, its options and the one you recommend> | proof conflicts>
+<F<k>> [<severity>] <title>: fixed — <test path::name> | fixed, no test — <what changed, one line> | not reproduced | fixed, not reproducible here | listed — <out of scope | needs owner: <the design choice, its options and the one you recommend> | proof conflicts — <proof.commit>>
 sibling <path:line> of <F<k>>: listed — out of scope: <cause>
 contract change: yes — <the signature, behaviour, error, schema or wire/file/config format of code that existed at the original base, and its in-repo consumers outside the change> | no
 suite: <command> — <result>

@@ -9,7 +9,7 @@ use crate::investigations::Unresolved;
 use crate::model::{Depth, Diagnostic, Severity, Site, Sites, Text, VerifiedId};
 use crate::problem::{CriterionVerdict, Problem};
 use crate::proof::{self, TestSource};
-use crate::verified::Verified;
+use crate::verified::{Origin, Verified};
 
 pub const FILE: &str = "report.md";
 const OWN_SECTION: &str = "## My findings";
@@ -153,8 +153,9 @@ impl MergeVerdict {
 /// What the owner needs to decide, for the coordinator to relay.
 ///
 /// The verdict, what posts by severity, the blocking titles, every question finding with its id (posted
-/// or not: each goes to a question settler), the criteria verdicts, the unresolved
-/// suspicions with their checks, and the branches holding the proofs.
+/// or not: each goes to a question settler), every finding merged only from scope-creep items with the
+/// gate's `why` (only the owner settles those), the criteria verdicts, the unresolved suspicions with
+/// their checks, and the branches holding the proofs.
 pub fn summary(
     report: &Report,
     verified: &Verified,
@@ -200,8 +201,11 @@ pub fn summary(
     for title in titles {
         let _ = writeln!(out, "  {title}");
     }
-    let questions: Vec<String> = verified
+    let (scope, rest): (Vec<_>, Vec<_>) = verified
         .findings
+        .iter()
+        .partition(|finding| finding.is_scope_only());
+    let questions: Vec<String> = rest
         .iter()
         .filter(|finding| finding.severity == Severity::Question)
         .map(|finding| format!("  {} {}\n", finding.id, finding.title.as_str().trim()))
@@ -209,6 +213,31 @@ pub fn summary(
     if !questions.is_empty() {
         out.push_str("questions:\n");
         out.push_str(&questions.concat());
+    }
+    if !scope.is_empty() {
+        out.push_str("scope questions:\n");
+    }
+    for finding in scope {
+        let whys: Vec<&str> = finding
+            .merged_from
+            .iter()
+            .filter_map(|origin| match origin {
+                Origin::Scope(id) => problem?
+                    .scope_creep
+                    .iter()
+                    .find(|creep| creep.id == *id)
+                    .map(|creep| creep.why.as_str().trim()),
+                Origin::Reviewer(_) | Origin::Criterion(_) => None,
+            })
+            .collect();
+        let _ = writeln!(
+            out,
+            "  {} [{}] {} — {}",
+            finding.id,
+            finding.severity.as_str(),
+            finding.title.as_str().trim(),
+            whys.join("; ")
+        );
     }
     if let Some(problem) = problem {
         let verdicts: Vec<String> = problem

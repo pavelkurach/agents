@@ -71,7 +71,8 @@ principles, the file formats with what `revy-review check` enforces, and why the
 
 ## Review directory
 `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"), named by the main worktree so
-every worktree of a repository shares it. New revisions get a new directory, so nothing is overwritten or renamed. It
+every worktree of a repository shares it. A PR's slug is its number (`pr-<number>`, `mr-<number>`), so its URL and
+its bare number find the same reviews. New revisions get a new directory, so nothing is overwritten or renamed. It
 holds `state.json`, `rules.txt`, `capabilities.md`, `baseline.md`, `fix-suite.md`, `problem.json`, `reviews/<n>.json`,
 `investigations/<n>.json`, `verified.json`, `report.md`, `questions-<n>.md` (owner questions too long for chat),
 `summary.md` (fix mode's final summary, in round 1's directory) and `scratch/` (worktrees and builds, deleted when the
@@ -138,8 +139,10 @@ review visible.
 ## report.md and comments
 - `sync` refuses a review that does not check clean; renders `report.md` from `verified.json` when absent, otherwise
   reads back the owner's edits; then prints a counts line (`[wrote ]report.md: <n> findings (<p> to post), <o> own
-  findings`) and the owner summary: the verdict line, counts by severity, blocking titles, `questions:` (every question
-  finding with its id), criteria verdicts, unresolved suspicions each with its check, and proof branches.
+  findings`) and the owner summary: the verdict line, counts by severity, blocking titles, `questions:` (each question
+  finding with its id), `scope questions:` (`<id> [<severity>] <title> — <why>` per finding merged only from `S<k>`
+  items, kept out of `questions:` because only the owner settles them), criteria verdicts, unresolved suspicions
+  each with its check, and proof branches.
 - `verdict: <v>`, `<v>` exactly one of `not ready` (a blocking finding, or a core criterion `not_met`), `ready after
   minor fixes` (else a non-blocking finding) or `ready`. Findings count as report.md holds them: posted blocks, at
   the owner's severity, and own findings, so a retraction (`post: no`) moves the verdict. Fix mode's `summary.md`
