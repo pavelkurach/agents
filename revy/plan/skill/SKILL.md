@@ -153,8 +153,15 @@ Write `presentation.md` per [writing.md](references/writing.md). Render `plan.md
 `plan.md` content comes back to you: fix it in `plan.md` as a patch (wording needs no re-review) and render again.
 
 **Done:** the page check in `common/render.md` passes, and the user has the page path plus the plan's
-`Blind spot:` line from Risks. A dispatcher also gets, in the same return, the plan path and every slice with
-its name, `needs`, files, verify, and as-a-user check.
+`Blind spot:` line from Risks. A dispatcher also gets, in the same return, the plan path and every slice in this
+shape — the exact slice name first, as dispatchers match on it:
+
+```
+- <slice name> — needs: <slice name, slice name | none>
+  - files: <path>, one sub-bullet each when several
+  - verify: <command or manual check>
+  - as a user: <what the user does and sees, and where>
+```
 
 ## Follow-ups
 
