@@ -264,8 +264,9 @@ pub fn render(proof: &Proof, source: Option<&TestSource>) -> String {
             TestSource::Diff(diff) => ("diff", diff),
         };
         let fence = "`".repeat(longest_backtick_run(code).max(2) + 1);
-        let _ = write!(out, "{fence}{info}\n{code}\n{fence}\n\nAt head:\n\n");
+        let _ = write!(out, "{fence}{info}\n{code}\n{fence}\n\n");
     }
+    out.push_str("At head:\n\n");
     out.push_str(&indent(&proof.head));
     if let AtBase::Output(base) = &proof.base {
         out.push_str("\n\nAt base:\n\n");

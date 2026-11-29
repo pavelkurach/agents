@@ -44,8 +44,8 @@ another revision:
 ```
 
 Done when every purpose has a line, the workspace gives every shared thing a per-`<n>` instance or says why none is
-needed and names no sha or review directory, and every material gap has its suggestion. Reply with the suggestions (each: what it adds, the command) or
-`suggestions: none`.
+needed and names no sha or review directory, and every material gap has its suggestion. Reply with the suggestions
+(each: what it adds, the command) or `suggestions: none`.
 
 ## Install
 Run the approved commands, then redo the inventory. Done when `capabilities.md` reflects what now works. Reply as

@@ -15,7 +15,7 @@ use support::{
 
 const RENDERED: &str = "# Review: feature
 
-### F1. total drops the last item
+### F1 — total drops the last item
 - post: yes
 - severity: blocking
 - where: src/calc.rs:2
@@ -26,7 +26,7 @@ Cause: total slices off the last element before summing; no sibling sites.
 
 Fix: Sum every item: items.iter().sum().
 
-### F2. first panics on an empty list
+### F2 — first panics on an empty list
 - post: yes
 - severity: question
 - where: src/util.py:2, src/calc.rs:1
@@ -345,7 +345,7 @@ fn sync_summarises_what_posts_by_severity_with_the_blocking_titles() {
     let assert = sync(&fx);
 
     assert.success().stdout(
-        "wrote report.md: 2 findings (2 to post), 0 own findings\nto post: 1 blocking, 0 non-blocking, 1 question, 0 suggestion\nblocking:\n  total drops the last item\nquestions:\n  F2 first panics on an empty list\n",
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nverdict: not ready\nto post: 1 blocking, 0 non-blocking, 1 question, 0 suggestion\nblocking:\n  total drops the last item\nquestions:\n  F2 first panics on an empty list\n",
     );
 }
 
@@ -359,7 +359,7 @@ fn sync_summary_follows_the_owners_edits() {
     let assert = sync(&fx);
 
     assert.success().stdout(
-        "report.md: 2 findings (1 to post), 1 own findings\nto post: 0 blocking, 0 non-blocking, 1 question, 1 suggestion\nquestions:\n  F2 first panics on an empty list\n",
+        "report.md: 2 findings (1 to post), 1 own findings\nverdict: ready\nto post: 0 blocking, 0 non-blocking, 1 question, 1 suggestion\nquestions:\n  F2 first panics on an empty list\n",
     );
 }
 
@@ -373,7 +373,7 @@ fn sync_summary_lists_a_question_the_owner_holds_back() {
     let assert = sync(&fx);
 
     assert.success().stdout(
-        "report.md: 2 findings (1 to post), 0 own findings\nto post: 1 blocking, 0 non-blocking, 0 question, 0 suggestion\nblocking:\n  total drops the last item\nquestions:\n  F2 first panics on an empty list\n",
+        "report.md: 2 findings (1 to post), 0 own findings\nverdict: not ready\nto post: 1 blocking, 0 non-blocking, 0 question, 0 suggestion\nblocking:\n  total drops the last item\nquestions:\n  F2 first panics on an empty list\n",
     );
 }
 
@@ -387,7 +387,7 @@ fn sync_summary_has_no_questions_line_without_question_findings() {
     let assert = sync(&fx);
 
     assert.success().stdout(
-        "wrote report.md: 2 findings (2 to post), 0 own findings\nto post: 1 blocking, 0 non-blocking, 0 question, 1 suggestion\nblocking:\n  total drops the last item\n",
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nverdict: not ready\nto post: 1 blocking, 0 non-blocking, 0 question, 1 suggestion\nblocking:\n  total drops the last item\n",
     );
 }
 
@@ -405,6 +405,203 @@ fn sync_summary_lists_the_criteria_verdicts() {
     assert
         .success()
         .stdout(predicates::str::ends_with("criteria: C1 not_met, C2 met\n"));
+}
+
+#[test]
+fn sync_summary_lists_a_finding_merged_only_from_scope_creep_as_a_scope_question_with_its_why() {
+    let fx = with_verified();
+    fx.write_json("problem.json", &valid_problem());
+    let mut verified = valid_verified();
+    verified["findings"][0]["merged_from"] = serde_json::json!(["1.1", "1.2", "C1"]);
+    verified["findings"][1]["merged_from"] = serde_json::json!(["S1"]);
+    fx.write_json("verified.json", &verified);
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nverdict: not ready\nto post: 1 blocking, 0 non-blocking, 1 question, 0 suggestion\nblocking:\n  total drops the last item\nscope questions:\n  F2 [question] first panics on an empty list — first() serves no criterion\ncriteria: C1 not_met, C2 met\n",
+    );
+}
+
+#[test]
+fn sync_summary_keeps_a_question_merged_from_a_reviewer_finding_and_scope_creep_in_questions() {
+    let fx = with_verified();
+    fx.write_json("problem.json", &valid_problem());
+    let mut verified = valid_verified();
+    verified["findings"][0]["merged_from"] = serde_json::json!(["1.1", "C1"]);
+    verified["findings"][1]["merged_from"] = serde_json::json!(["1.2", "S1"]);
+    fx.write_json("verified.json", &verified);
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "questions:\n  F2 first panics on an empty list\ncriteria:",
+    ));
+}
+
+// --- the verdict line ----------------------------------------------------------------
+
+/// The review with `verified.json`'s two findings at these severities.
+fn with_severities(first: &str, second: &str) -> Fixture {
+    let mut verified = valid_verified();
+    verified["findings"][0]["severity"] = serde_json::json!(first);
+    verified["findings"][1]["severity"] = serde_json::json!(second);
+    let fx = with_verified();
+    fx.write_json("verified.json", &verified);
+    fx
+}
+
+/// `problem.json` with criterion C1 replaced by `c1` and `blocks` as given; F1 merges
+/// `f1_merged_from`, F2 the scope-creep item.
+fn with_criterion(
+    fx: &Fixture,
+    c1: serde_json::Value,
+    blocks: bool,
+    f1_merged_from: serde_json::Value,
+) {
+    let mut problem = valid_problem();
+    problem["criteria"][0] = c1;
+    problem["blocks"] = serde_json::json!(blocks);
+    fx.write_json("problem.json", &problem);
+    let mut verified: serde_json::Value =
+        serde_json::from_str(&read(fx.dir.path(), "verified.json")).unwrap();
+    verified["findings"][0]["merged_from"] = f1_merged_from;
+    verified["findings"][1]["merged_from"] = serde_json::json!(["1.2", "S1"]);
+    fx.write_json("verified.json", &verified);
+}
+
+#[test]
+fn sync_verdict_is_not_ready_with_a_blocking_finding() {
+    let fx = with_severities("blocking", "suggestion");
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::starts_with(
+        "wrote report.md: 2 findings (2 to post), 0 own findings\nverdict: not ready\n",
+    ));
+}
+
+#[test]
+fn sync_verdict_is_not_ready_with_a_core_criterion_not_met_and_no_blocking_finding() {
+    let fx = with_severities("non-blocking", "suggestion");
+    with_criterion(
+        &fx,
+        serde_json::json!({"id": "C1", "text": "total sums every item", "quote": "Totals must include every line",
+                           "implied": false, "verdict": "not_met", "evidence": ["src/calc.rs:2"]}),
+        true,
+        serde_json::json!(["1.1", "C1"]),
+    );
+
+    let assert = sync(&fx);
+
+    assert
+        .success()
+        .stdout(predicates::str::contains("\nverdict: not ready\n"));
+}
+
+#[test]
+fn sync_verdict_is_ready_after_minor_fixes_with_an_implied_criterion_not_met() {
+    let fx = with_severities("non-blocking", "suggestion");
+    with_criterion(
+        &fx,
+        serde_json::json!({"id": "C1", "text": "total sums every item", "quote": null,
+                           "implied": true, "verdict": "not_met", "evidence": ["src/calc.rs:2"]}),
+        false,
+        serde_json::json!(["1.1", "C1"]),
+    );
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "\nverdict: ready after minor fixes\n",
+    ));
+}
+
+#[test]
+fn sync_verdict_is_ready_after_minor_fixes_with_a_core_criterion_partly_met() {
+    let fx = with_severities("non-blocking", "suggestion");
+    with_criterion(
+        &fx,
+        serde_json::json!({"id": "C1", "text": "total sums every item", "quote": "Totals must include every line",
+                           "implied": false, "verdict": "partly", "evidence": ["src/calc.rs:2"]}),
+        false,
+        serde_json::json!(["1.1", "C1"]),
+    );
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "\nverdict: ready after minor fixes\n",
+    ));
+}
+
+#[test]
+fn sync_verdict_is_ready_after_minor_fixes_with_only_a_non_blocking_finding_open() {
+    let fx = with_severities("non-blocking", "question");
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "\nverdict: ready after minor fixes\n",
+    ));
+}
+
+#[test]
+fn sync_verdict_is_ready_with_only_questions_and_suggestions_open() {
+    let fx = with_severities("suggestion", "question");
+    with_criterion(
+        &fx,
+        serde_json::json!({"id": "C1", "text": "total sums every item", "quote": "Totals must include every line",
+                           "implied": false, "verdict": "met", "evidence": ["src/calc.rs:2"]}),
+        false,
+        serde_json::json!(["1.1"]),
+    );
+
+    let assert = sync(&fx);
+
+    assert
+        .success()
+        .stdout(predicates::str::contains("\nverdict: ready\n"));
+}
+
+#[test]
+fn sync_verdict_follows_the_owners_severity_edit() {
+    let fx = with_report(&RENDERED.replacen("- severity: blocking", "- severity: non-blocking", 1));
+
+    let assert = sync(&fx);
+
+    assert.success().stdout(predicates::str::contains(
+        "\nverdict: ready after minor fixes\n",
+    ));
+}
+
+#[test]
+fn sync_verdict_ignores_a_blocking_finding_the_owner_holds_back() {
+    let fx = with_report(&RENDERED.replacen(
+        "- post: yes\n- severity: blocking",
+        "- post: no\n- severity: blocking",
+        1,
+    ));
+
+    let assert = sync(&fx);
+
+    assert
+        .success()
+        .stdout(predicates::str::contains("\nverdict: ready\n"));
+}
+
+#[test]
+fn sync_verdict_counts_the_owners_own_blocking_finding() {
+    let fx = with_report(&format!(
+        "{}- src/util.py:1 [blocking] — first() is unused\n",
+        RENDERED.replacen("- severity: blocking", "- severity: suggestion", 1)
+    ));
+
+    let assert = sync(&fx);
+
+    assert
+        .success()
+        .stdout(predicates::str::contains("\nverdict: not ready\n"));
 }
 
 #[test]
@@ -682,7 +879,7 @@ fn sync_renders_an_unresolved_suspicion_after_the_findings() {
         read(fx.dir.path(), "report.md"),
         RENDERED.replace(
             "## Review depth\n",
-            "## Suspicions (unconfirmed)\n\n### first() may be called with an empty list\n- where: src/util.py:2\n- evidence: only in-repo caller passes two items\n- open question: does any caller outside the diff pass an empty list\n- check: call first([]) from the billing job\n\n## Review depth\n"
+            "## Suspicions (unconfirmed)\n\n### U1 — first() may be called with an empty list\n- where: src/util.py:2\n- evidence: only in-repo caller passes two items\n- open question: does any caller outside the diff pass an empty list\n- check: call first([]) from the billing job\n\n## Review depth\n"
         )
     );
 }
@@ -708,7 +905,7 @@ fn sync_renders_an_unresolved_suspicion_an_investigator_raised() {
         read(fx.dir.path(), "report.md"),
         RENDERED.replace(
             "## Review depth\n",
-            "## Suspicions (unconfirmed)\n\n### the billing job may pass an empty list\n- where: src/util.py:2\n- evidence: the filter has no default\n- open question: can the filter return nothing\n- check: run the job against an empty day\n\n## Review depth\n"
+            "## Suspicions (unconfirmed)\n\n### U1 — the billing job may pass an empty list\n- where: src/util.py:2\n- evidence: the filter has no default\n- open question: can the filter return nothing\n- check: run the job against an empty day\n\n## Review depth\n"
         )
     );
 }

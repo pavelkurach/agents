@@ -7,9 +7,9 @@ use std::fmt::Write as _;
 use crate::diff::Change;
 use crate::investigations::Unresolved;
 use crate::model::{Depth, Diagnostic, Severity, Site, Sites, Text, VerifiedId};
-use crate::problem::Problem;
+use crate::problem::{CriterionVerdict, Problem};
 use crate::proof::{self, TestSource};
-use crate::verified::Verified;
+use crate::verified::{Origin, Verified};
 
 pub const FILE: &str = "report.md";
 const OWN_SECTION: &str = "## My findings";
@@ -35,7 +35,7 @@ pub fn render(
         let sites: Vec<String> = finding.sites.all().map(ToString::to_string).collect();
         let _ = write!(
             out,
-            "### {}. {}\n- post: yes\n- severity: {}\n- where: {}\n\n{}\n\n{}Cause: {}\n\nFix: {}\n\n",
+            "### {} — {}\n- post: yes\n- severity: {}\n- where: {}\n\n{}\n\n{}Cause: {}\n\nFix: {}\n\n",
             finding.id,
             finding.title,
             finding.severity.as_str(),
@@ -81,10 +81,11 @@ pub fn render(
     if !unresolved.is_empty() {
         out.push_str("## Suspicions (unconfirmed)\n\n");
     }
-    for item in unresolved {
+    for (k, item) in unresolved.iter().enumerate() {
         let _ = write!(
             out,
-            "### {}\n- where: {}\n- evidence: {}\n- open question: {}\n- check: {}\n\n",
+            "### U{} — {}\n- where: {}\n- evidence: {}\n- open question: {}\n- check: {}\n\n",
+            k + 1,
             item.claim.as_str().trim(),
             item.site,
             item.evidence.as_str().trim(),
@@ -112,11 +113,49 @@ pub fn render(
     out
 }
 
+/// Whether the change may merge, from what the report posts and the criteria verdicts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MergeVerdict {
+    NotReady,
+    ReadyAfterMinorFixes,
+    Ready,
+}
+
+impl MergeVerdict {
+    /// Other skills parse these strings, so they are fixed.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::NotReady => "not ready",
+            Self::ReadyAfterMinorFixes => "ready after minor fixes",
+            Self::Ready => "ready",
+        }
+    }
+
+    /// `not ready` on any blocking finding or a core criterion `not_met`; else `ready after
+    /// minor fixes` on any non-blocking finding; else `ready`.
+    fn of(severities: &[Severity], problem: Option<&Problem>) -> Self {
+        let core_unmet = problem.is_some_and(|problem| {
+            problem
+                .criteria
+                .iter()
+                .any(|c| c.core && c.verdict == CriterionVerdict::NotMet)
+        });
+        if core_unmet || severities.contains(&Severity::Blocking) {
+            Self::NotReady
+        } else if severities.contains(&Severity::NonBlocking) {
+            Self::ReadyAfterMinorFixes
+        } else {
+            Self::Ready
+        }
+    }
+}
+
 /// What the owner needs to decide, for the coordinator to relay.
 ///
-/// What posts by severity, the blocking titles, every question finding with its id (posted
-/// or not: each goes to a question settler), the criteria verdicts, the unresolved
-/// suspicions with their checks, and the branches holding the proofs.
+/// The verdict, what posts by severity, the blocking titles, every question finding with its id (posted
+/// or not: each goes to a question settler), every finding merged only from scope-creep items with the
+/// gate's `why` (only the owner settles those), the criteria verdicts, the unresolved suspicions with
+/// their checks, and the branches holding the proofs.
 pub fn summary(
     report: &Report,
     verified: &Verified,
@@ -145,7 +184,11 @@ pub fn summary(
         format!("{count} {}", severity.as_str())
     })
     .collect();
-    let mut out = format!("to post: {}\n", counts.join(", "));
+    let mut out = format!(
+        "verdict: {}\nto post: {}\n",
+        MergeVerdict::of(&severities, problem).as_str(),
+        counts.join(", ")
+    );
     let titles: Vec<&str> = report
         .posted
         .iter()
@@ -158,8 +201,11 @@ pub fn summary(
     for title in titles {
         let _ = writeln!(out, "  {title}");
     }
-    let questions: Vec<String> = verified
+    let (scope, rest): (Vec<_>, Vec<_>) = verified
         .findings
+        .iter()
+        .partition(|finding| finding.is_scope_only());
+    let questions: Vec<String> = rest
         .iter()
         .filter(|finding| finding.severity == Severity::Question)
         .map(|finding| format!("  {} {}\n", finding.id, finding.title.as_str().trim()))
@@ -167,6 +213,31 @@ pub fn summary(
     if !questions.is_empty() {
         out.push_str("questions:\n");
         out.push_str(&questions.concat());
+    }
+    if !scope.is_empty() {
+        out.push_str("scope questions:\n");
+    }
+    for finding in scope {
+        let whys: Vec<&str> = finding
+            .merged_from
+            .iter()
+            .filter_map(|origin| match origin {
+                Origin::Scope(id) => problem?
+                    .scope_creep
+                    .iter()
+                    .find(|creep| creep.id == *id)
+                    .map(|creep| creep.why.as_str().trim()),
+                Origin::Reviewer(_) | Origin::Criterion(_) => None,
+            })
+            .collect();
+        let _ = writeln!(
+            out,
+            "  {} [{}] {} — {}",
+            finding.id,
+            finding.severity.as_str(),
+            finding.title.as_str().trim(),
+            whys.join("; ")
+        );
     }
     if let Some(problem) = problem {
         let verdicts: Vec<String> = problem
@@ -225,7 +296,7 @@ pub struct Report {
 
 type Lines<'a> = Vec<(usize, &'a str)>;
 
-/// Finding blocks (`### F<k>. <title>`) and own findings; every other section is skipped.
+/// Finding blocks (`### F<k> — <title>`) and own findings; every other section is skipped.
 pub fn parse(text: &str) -> Result<Report, Vec<Diagnostic>> {
     let mut sections: Vec<(usize, &str, Lines<'_>)> = Vec::new();
     let mut fence: Option<&str> = None;
@@ -281,7 +352,7 @@ fn at(line: usize, message: impl Into<String>) -> Diagnostic {
 }
 
 fn finding_title(heading: &str) -> Option<&str> {
-    let (id, title) = heading.strip_prefix("### ")?.split_once(". ")?;
+    let (id, title) = heading.strip_prefix("### ")?.split_once(" — ")?;
     id.parse::<VerifiedId>().ok()?;
     Some(title.trim())
 }

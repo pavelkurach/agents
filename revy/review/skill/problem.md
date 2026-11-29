@@ -11,7 +11,10 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
 0. **Sources.** Collect them yourself: the PR/MR title and description and every ticket or issue they link (with
    whatever forge tool exists), and the commit messages in `<base>..<head>`. A commit message or PR title that
    states the goal is a source, and its words are a quote. When no source states the goal: if the owner may be
-   asked, reply `need goal` without writing anything; otherwise infer it from the commits.
+   asked, reply `need goal` without writing anything; otherwise infer it from the commits. When a PR/MR description
+   exists, judge it against head: each gap (a claim head no longer bears out, a behaviour head adds that it does not
+   mention, unless step 5 lists it) and a first line that does not say what the change does become one `S<k>` entry
+   each, sited at the code it concerns, whose `why` proposes a rewritten first line.
 1. **Statement.** The problem in one or two sentences. `source`: `ticket`, `description` (the PR/MR title or
    description), `commits`, `owner`, or `inferred` only when no source states it.
 2. **Criteria.** The acceptance criteria `C1`, `C2`, …. Quote each from its source (`quote`, `implied: false`);
@@ -28,6 +31,10 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
    changed, is `partly`.
 5. **Scope creep.** Every changed hunk that serves no criterion, grouped by cause: one entry `S1`, `S2`, … per
    cause, with every site sharing it (`sites`) and why it is unrelated. Three edits with one cause are one entry.
+5b. **Shape.** A pure refactor, move, rename or reformat sharing a file or commit with behaviour changes, and a change
+   too large to review well (judge by distinct concerns and files; deleted files and generator output are exempt),
+   each become one `S<k>` entry whose `why` asks to split it and lists the seams: by concern, by layer, by owner, or
+   refactor first.
 6. **blocks**: true when any core criterion is `not_met`, or every criterion is `not_met` or `partly`.
 7. **Depth.** It sets how many lens reviewers run. Read the diff stat and hunks; where a hunk's reach decides the
    level, look further at head.
@@ -44,8 +51,9 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
    assert the claimed behaviour, fail without the fix, stay isolated and deterministic?". At other depths, one only
    when a single risk dominates the change.
 9. **Specialists.** Every `Specialist: <name> (dispatch: <mode>) — <files>` line in `<review dir>/rules.txt`:
-   `always` is dispatched; for `when relevant`, read its files against the diff, skip it only when the change holds
-   nothing its prompt covers, and when unsure, dispatch it. Every skip has a one-line reason.
+   `always` is dispatched; `when relevant` only when a changed file is its trigger, something the change adds or
+   alters that its prompt reviews (for `migrations`, a migration or schema change), never code its prompt only reads
+   around it. Every skip has a one-line reason.
 
 Write `<review dir>/problem.json` (each site `"path:line"`, repo-relative, line at head):
 
@@ -64,5 +72,6 @@ on a walked scenario, and every changed hunk serves a criterion or sits in a sco
 ```
 depth: <full | focused | light> — <why>
 focus: <note> | none
-specialist <name>: dispatched — <its files> | skipped — <reason>      (one per `Specialist:` line)
+specialist <name>: dispatched — <its files>[; trigger <changed file>] | skipped — <reason>
+                                                       (one per `Specialist:` line; a trigger per `when relevant`)
 ```
