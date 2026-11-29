@@ -135,3 +135,27 @@ test('a markdown symbol written as a line number links that line', async () => {
   const { html } = await render('# T\n\nSee `docs/a.md::L3`.\n', { roots: [root] });
   assert.match(html, /href="https:\/\/github\.com\/acme\/w\/blob\/main\/docs\/a\.md#L3"/);
 });
+
+test('a repo whose origin is a local path links file:// without a host warning', async () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS }, remote: '/srv/mirrors/w.git' });
+  const { warnings } = await render('see `src/a.rs`\n', { roots: [root] });
+  assert.deepEqual(warnings, []);
+});
+
+test('a repo whose origin is a file:// url links file:// without a host warning', async () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'file:///srv/mirrors/w.git' });
+  const { warnings } = await render('see `src/a.rs`\n', { roots: [root] });
+  assert.deepEqual(warnings, []);
+});
+
+test('a repo whose origin is a network url on an unknown host warns', async () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'https://git.example.org/acme/w.git' });
+  const { warnings } = await render('see `src/a.rs`\n', { roots: [root] });
+  assert.deepEqual(warnings, ['unrecognised git host in "https://git.example.org/acme/w.git", using file:// link — plan.md:1']);
+});
+
+test('a repo whose origin is an scp-style address on an unknown host warns', async () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'git@git.example.org:acme/w.git' });
+  const { warnings } = await render('see `src/a.rs`\n', { roots: [root] });
+  assert.deepEqual(warnings, ['unrecognised git host in "git@git.example.org:acme/w.git", using file:// link — plan.md:1']);
+});

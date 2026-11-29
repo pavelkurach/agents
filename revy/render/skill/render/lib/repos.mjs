@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { parseRemote } from './remote.mjs';
+import { isNetworkRemote, parseRemote } from './remote.mjs';
 
 export class FatalError extends Error {}
 
@@ -82,11 +82,12 @@ export function openRepo({ alias, root, primary, local = root }) {
 
 export function gitInfo(top) {
   const rawRemote = git(top, ['remote', 'get-url', 'origin']);
+  const remote = rawRemote ? parseRemote(rawRemote) : undefined;
   const { ref, guessed } = pickRef(top);
   return {
     top,
-    rawRemote,
-    remote: rawRemote ? parseRemote(rawRemote) : undefined,
+    unknownForge: !remote && rawRemote && isNetworkRemote(rawRemote) ? rawRemote : undefined,
+    remote,
     ref,
     guessedRef: guessed,
     inHead: (relToTop) => git(top, ['cat-file', '-e', `HEAD:${relToTop}`]) !== undefined,

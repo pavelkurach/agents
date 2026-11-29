@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blobUrl, parseRemote } from '../lib/remote.mjs';
+import { blobUrl, isNetworkRemote, parseRemote } from '../lib/remote.mjs';
 
 test('github ssh remote builds a blob url', () => {
   const remote = parseRemote('git@github.com:acme/widgets.git');
@@ -24,4 +24,16 @@ test('bitbucket remote uses the /src form', () => {
 
 test('unknown host is not a recognised forge', () => {
   assert.equal(parseRemote('git@example.org:acme/widgets.git'), undefined);
+});
+
+test('a Windows drive path is not a network remote', () => {
+  assert.equal(isNetworkRemote('C:\\repos\\w.git'), false);
+});
+
+test('an ssh:// url is a network remote', () => {
+  assert.equal(isNetworkRemote('ssh://git@host.example/acme/w.git'), true);
+});
+
+test('a relative path is not a network remote', () => {
+  assert.equal(isNetworkRemote('../w.git'), false);
 });

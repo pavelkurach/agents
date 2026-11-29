@@ -10,6 +10,15 @@ export function parseRemote(url) {
   return kind && project.includes('/') ? { kind, host, project } : undefined;
 }
 
+/** Whether a git remote URL reaches another machine; local paths and file:// URLs do not. */
+export function isNetworkRemote(url) {
+  const u = url.trim();
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(u)?.[1];
+  if (scheme) return scheme.toLowerCase() !== 'file';
+  // git reads `host:path` as scp-style only when the colon comes before any slash; `C:\repo` is a Windows path.
+  return /^[^/]+:/.test(u) && !/^[a-z]:[\\/]/i.test(u);
+}
+
 function forgeKind(host) {
   if (host.includes('github')) return 'github';
   if (host === 'gitlab.com' || host.startsWith('gitlab.')) return 'gitlab';

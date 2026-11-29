@@ -146,7 +146,7 @@ function link({ repo, rel }, parsed, span) {
   const asLocal = () => local ?? { href: fileHref(abs), title: citeOf(abs, anchor) };
   const g = repo.git;
   if (!g?.remote) {
-    if (g?.rawRemote) warnings.push(`unrecognised git host in "${g.rawRemote}", using file:// link`);
+    if (g?.unknownForge) warnings.push(`unrecognised git host in "${g.unknownForge}", using file:// link`);
     return { ...asLocal(), cite, warnings };
   }
   const relToTop = path.relative(realpathSync(g.top), realpathSync(abs)).split(path.sep).join('/');
