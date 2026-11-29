@@ -40,7 +40,7 @@ Plan directory: `~/.revy-plan/plans/<slug>/`, the slug a kebab-case noun phrase 
 | `presentation.md` | the plan's look — reading order, visual form, emphasis | the renderer |
 | `revision.diff` | the snapshot's uncommitted changes, per `common/evidence.md` § Snapshot | worktree rebuilds |
 | `render/` | the renderer's output | the user |
-| `questions-<n>.md` | a question batch with the context to answer it, presented visually (§ Questions) | the user |
+| `questions-<n>.md` | a question batch with its context, per `common/writing.md` § Questions | the user |
 | `scratch/` | subagent outputs, checkpoints, worktrees | subagents |
 
 `Status` names the current step and what remains; update it after every step. Before step 1, read the `Problem`
@@ -68,11 +68,8 @@ Every question you put to the user, at any step:
   steps, naming the code it rests on;
 - is logged in the question list of `Problem`, with its default and its answer.
 
-When a batch needs more context than a line or two per question, write it as `questions-<n>.md` in the plan
-directory: one section per question, the context first — the diagram, table, or code it turns on, per
-`common/writing.md` — then the question, its options with their trade-offs, and your recommended default.
-Render it per step 8 and give the user the page path with the questions listed in one line each; their answers
-come back in chat.
+A batch that needs more context than a line or two per question goes on a rendered page per
+`common/writing.md` § Questions, written in the plan directory.
 
 When your session or brief gives no way to reach the user, your recommended default is the answer: log it as
 such, and list it in the plan's Risks and accepted unknowns as an assumption the user has not confirmed. A
