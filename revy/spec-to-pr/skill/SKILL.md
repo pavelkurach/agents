@@ -23,8 +23,9 @@ through SendMessage, so its context is kept.
 
 ## State
 
-Slug, ≤ 40 chars in kebab case: `<plan slug>-<slice name>` for a plan slice, the file's stem for a spec file.
-Directory: `~/.revy-spec-to-pr/<slug>/`. Its `state.md` holds `Step` (the current step and what remains; update it
+Slug, ≤ 40 chars in kebab case: `<repo>-<plan slug>-<slice name>` for a plan slice, `<repo>-<file stem>` for a
+spec file, so runs in different repositories never share a directory. Directory: `~/.revy-spec-to-pr/<slug>/`. You
+create its `state.md` before step 1 and you alone write it; it holds `Step` (the current step and what remains; update it
 after every step), the input, the branch, the worktree, each subagent's id and its returned result. An existing
 `state.md` is this run: resume from `Step`, or go to § Changes when the invoker brings change comments.
 
@@ -68,7 +69,7 @@ at its round cap, or `none`; and the summary's `verdict:` line (`ready`, `ready 
 ## 3. Open the PR
 
 Dispatch a fresh PR opener, fast model, with the worktree path, the spec input, `review-summary.md`'s path and the
-open blocking findings. It runs `git push -u origin <slug>` and `gh pr create --draft --base <default branch>
+open blocking findings. It runs `git push -u origin <slug>`, confirms the branch with `git ls-remote origin <slug>`, and `gh pr create --draft --base <default branch>
 --head <slug>`, titled by one imperative sentence in the form of the commit subject; the body is the open
 blocking findings first, when any, then the spec, then the summary verbatim. Before `gh pr create` it compares
 the title and body to `git diff <default branch>...HEAD --stat` and the fixer commits' subjects, and writes into
