@@ -67,16 +67,18 @@ principles, the file formats with what `revy-review check` enforces, and why the
   is the name. An owner file with a built-in's name extends it: its `rules:` topics are added, its prompt is
   appended after a blank line, its `dispatch:` overrides, and a header-only file is valid. `adversary` is reserved:
   a specialist file of that name is an error. Format: `skill/reviewers/README.md`. A `when relevant` specialist is
-  dispatched by the gate's judgement from its prompt and the change, no path matching; fix rounds carry round 1's
-  decisions. Start a concern as a rule; promote it to a specialist when it needs its own context.
+  dispatched only when the diff adds or alters what its prompt reviews, and the gate names that file; no path
+  matching. Fix rounds carry round 1's decisions. Start a concern as a rule; promote it to a specialist when it
+  needs its own context.
 
 ## Review directory
 `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/` (SKILL.md, "Target and state"), named by the main
 worktree so every worktree of a repository shares it. New revisions get a new
 directory, so nothing is overwritten or renamed. It holds `state.json`, `rules.txt`, `capabilities.md`,
 `baseline.md`, `fix-suite.md`, `problem.json`, `reviews/<n>.json`, `investigations/<n>.json`, `verified.json`,
-`report.md`, and `scratch/` (worktrees and builds, deleted when the review is done). The helper reads none of
-`rules.txt`, `capabilities.md`, `baseline.md` or `fix-suite.md`.
+`report.md`, `questions-<n>.md` (owner questions too long for chat), `summary.md` (fix mode's final summary, in
+round 1's directory) and `scratch/` (worktrees and builds, deleted when the review is done). The helper reads none
+of `rules.txt`, `capabilities.md`, `baseline.md` or `fix-suite.md`.
 
 Every command takes an optional `[dir]`, default the current directory, and reads `<dir>/state.json`. `skill` in
 it is the skill's directory: the helper resolves the rules and specialist folders from it, so the layout lives in
@@ -136,9 +138,14 @@ review visible.
 
 ## report.md and comments
 - `sync` refuses a review that does not check clean; renders `report.md` from `verified.json` when absent, otherwise
-  reads back the owner's edits; then prints the owner summary: counts by severity, blocking titles, `questions:`
-  (every question finding with its id), criteria verdicts, unresolved suspicions each with its check, and proof
-  branches.
+  reads back the owner's edits; then prints the owner summary: the verdict line, counts by severity, blocking
+  titles, `questions:` (every question finding with its id), criteria verdicts, unresolved suspicions each with its
+  check, and proof branches.
+- `verdict: <v>`, `<v>` exactly one of `not ready` (a blocking finding, or a core criterion `not_met`), `ready after
+  minor fixes` (else a non-blocking finding) or `ready`. Findings count as report.md holds them: posted blocks, at
+  the owner's severity, and own findings, so a retraction (`post: no`) moves the verdict. Fix mode's `summary.md`
+  starts with the same line, over what the loop left open (SKILL.md 4a); other skills parse it, so the three strings
+  are fixed.
 - One block per kept finding: `### F<k>. <title>`, `- post: yes | no`, `- severity: …`, `- where: site, site`, a
   blank line, the body (why it breaks, then `Cause: …`, then `Fix: …`) up to the next `##`/`###` heading. A proven
   finding's body holds, between why and cause, ``Reproduced by `<test>` — `<cmd>`:``, the test's code fenced (info
@@ -146,8 +153,6 @@ review visible.
   The code comes from the proof commit: the test named by the last `::` segment (parameters and subtests cut) with
   the attributes or decorators above it, through its end; when none is found, the test file's diff in that commit,
   fenced as `diff`.
-- The coordinator ends step 3's relay and fix mode's final summary with `verdict: ready | ready after minor fixes |
-  not ready` and the deciding items; another skill parses it from the final summary, so the three strings are fixed.
 - After the findings: `## Proofs` lists the local branches that contain kept proof commits, with how to run or
   drop them; `## Suspicions (unconfirmed)` renders each unresolved suspicion as `### <claim>` with `- where:`,
   `- evidence:`, `- open question:`, `- check:`; `## Specialists skipped` as `- <name>: <reason>`; `## Review

@@ -22,9 +22,9 @@ Optional header lines at the top, in any order:
 - `rules: <topic>, …` — the specialist receives only the rules in those topic folders of `skill/rules/` and
   `~/.revy-review/rules/`. Without the line it receives no rules, only its prompt.
 - `dispatch: always | when relevant` — `always` (the default without the line) runs it on every review. `when
-  relevant` lets the problem gate skip it when it judges, from the prompt and the change, that the change
-  holds nothing for it; when unsure it dispatches. report.md lists each skip with its reason. Use it for a focus
-  most changes never touch.
+  relevant` runs it only when the diff adds or alters what its prompt reviews; the problem gate names the changed
+  file that triggered it, and report.md lists each skip with its reason. Use it for a focus most changes never
+  touch.
 
 The rest is the prompt: what it reviews. It is read on top of `../reviewer.md`, so it states the focus, not the
 method or the output format.

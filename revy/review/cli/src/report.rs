@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use crate::diff::Change;
 use crate::investigations::Unresolved;
 use crate::model::{Depth, Diagnostic, Severity, Site, Sites, Text, VerifiedId};
-use crate::problem::Problem;
+use crate::problem::{CriterionVerdict, Problem};
 use crate::proof::{self, TestSource};
 use crate::verified::Verified;
 
@@ -112,9 +112,46 @@ pub fn render(
     out
 }
 
+/// Whether the change may merge, from what the report posts and the criteria verdicts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MergeVerdict {
+    NotReady,
+    ReadyAfterMinorFixes,
+    Ready,
+}
+
+impl MergeVerdict {
+    /// Other skills parse these strings, so they are fixed.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::NotReady => "not ready",
+            Self::ReadyAfterMinorFixes => "ready after minor fixes",
+            Self::Ready => "ready",
+        }
+    }
+
+    /// `not ready` on any blocking finding or a core criterion `not_met`; else `ready after
+    /// minor fixes` on any non-blocking finding; else `ready`.
+    fn of(severities: &[Severity], problem: Option<&Problem>) -> Self {
+        let core_unmet = problem.is_some_and(|problem| {
+            problem
+                .criteria
+                .iter()
+                .any(|c| c.core && c.verdict == CriterionVerdict::NotMet)
+        });
+        if core_unmet || severities.contains(&Severity::Blocking) {
+            Self::NotReady
+        } else if severities.contains(&Severity::NonBlocking) {
+            Self::ReadyAfterMinorFixes
+        } else {
+            Self::Ready
+        }
+    }
+}
+
 /// What the owner needs to decide, for the coordinator to relay.
 ///
-/// What posts by severity, the blocking titles, every question finding with its id (posted
+/// The verdict, what posts by severity, the blocking titles, every question finding with its id (posted
 /// or not: each goes to a question settler), the criteria verdicts, the unresolved
 /// suspicions with their checks, and the branches holding the proofs.
 pub fn summary(
@@ -145,7 +182,11 @@ pub fn summary(
         format!("{count} {}", severity.as_str())
     })
     .collect();
-    let mut out = format!("to post: {}\n", counts.join(", "));
+    let mut out = format!(
+        "verdict: {}\nto post: {}\n",
+        MergeVerdict::of(&severities, problem).as_str(),
+        counts.join(", ")
+    );
     let titles: Vec<&str> = report
         .posted
         .iter()

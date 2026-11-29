@@ -19,7 +19,7 @@ Tests: `cd revy/review/cli && cargo test`.
 ```
 revy-review rules     # validate the rules and specialists, print the rules index
 revy-review check     # validate every file in a review directory and the accounting across them
-revy-review sync      # render report.md from a clean review, or read back your edits; prints the summary
+revy-review sync      # render report.md from a clean review, or read back your edits; prints the verdict and summary
 revy-review comments  # print the post-ready comments from report.md
 ```
 

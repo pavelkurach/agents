@@ -22,10 +22,10 @@ the change introduces or exposes, and also:
 
 With a lens, review everything above, but go deepest on `<lens>`. A `<focus>` names where the change's risk lies:
 start there, then still review everything above. In a fix round it names the previous round's `verified.json` and,
-per fixed finding, its id and regression test: read each finding's `breaks` and `sites`, and ask whether the fix
-closes every listed site and every sibling path with the same `cause`, and whether the test fails with the fix
-reverted. Report what only a reviewer catches; compiler, linter, existing-test and style issues belong to those
-tools.
+per fixed finding, its id and regression test or what changed: read each finding's `breaks` and `sites`, and ask
+whether the fix closes every listed site and every sibling path with the same `cause`, and whether the test fails
+with the fix reverted. Report what only a reviewer catches; compiler, linter, existing-test and style issues belong
+to those tools.
 
 **Specialist**: dispatched with a specialist's files instead of a lens, read every one, in order (the built-in, then
 the owner's extension); their text below the optional `rules:` and `dispatch:` header lines is your focus. Review

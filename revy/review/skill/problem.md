@@ -51,8 +51,9 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
    assert the claimed behaviour, fail without the fix, stay isolated and deterministic?". At other depths, one only
    when a single risk dominates the change.
 9. **Specialists.** Every `Specialist: <name> (dispatch: <mode>) — <files>` line in `<review dir>/rules.txt`:
-   `always` is dispatched; for `when relevant`, read its files against the diff, skip it only when the change holds
-   nothing its prompt covers, and when unsure, dispatch it. Every skip has a one-line reason.
+   `always` is dispatched; `when relevant` only when a changed file is its trigger, something the change adds or
+   alters that its prompt reviews (for `migrations`, a migration or schema change), never code its prompt only reads
+   around it. Every skip has a one-line reason.
 
 Write `<review dir>/problem.json` (each site `"path:line"`, repo-relative, line at head):
 
@@ -71,5 +72,6 @@ on a walked scenario, and every changed hunk serves a criterion or sits in a sco
 ```
 depth: <full | focused | light> — <why>
 focus: <note> | none
-specialist <name>: dispatched — <its files> | skipped — <reason>      (one per `Specialist:` line)
+specialist <name>: dispatched — <its files>[; trigger <changed file>] | skipped — <reason>
+                                                       (one per `Specialist:` line; a trigger per `when relevant`)
 ```

@@ -7,14 +7,15 @@ description: Review a change for what it breaks — a PR/MR (number or URL), a c
 
 You coordinate; subagents do the work. Your own actions: resolving the target (`git rev-parse`, `git merge-base`,
 `git stash create`, `git status`, `git worktree list`, the `fix` snapshot commit), writing `state.json`, running
-`revy-review` commands, writing the verifier skip's `verified.json`, creating and deleting files in review
-directories, deleting leftover proofs branches, talking to the owner, and in team mode editing report.md on the
-owner's word and posting. Reading code, writing code or tests and running tests go to a subagent, so your context
-holds only state and results.
+`revy-review` commands, creating and deleting files in review directories, deleting proofs branches, talking to
+the owner, and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
+and running tests go to a subagent, so your context holds only state and results.
 
 Dispatch each subagent with your harness's mechanism: tell it to read the named brief (in this skill's directory)
-and follow it, with the listed inputs, at its tier. Launch parallel subagents together and wait for each result
-before using it. You alone talk to the owner; subagents run to the end.
+and follow it, with the listed inputs, at its tier. Launch parallel subagents together and wait for each one's
+completion notification before using its result; never poll (sleep, shell loops). A subagent that ends without its
+expected output (rate limit, crash) is dispatched once more with the same brief, told what of its output already
+exists, to redo only what is missing. You alone talk to the owner; subagents run to the end.
 
 | Tier | Model | Roles |
 |---|---|---|
@@ -29,6 +30,12 @@ path; its new file replaces the old one. A format error goes back to the same su
 Run every `revy-review …` command from the review directory. Route each `check` error, prefixed with its file, to
 the subagent that wrote that file; fix those in files you wrote. With `fix`, the owner is away from invocation: no
 step waits for them, and 4a's final summary is all they see.
+
+**Owner questions.** Wherever this skill says ask, the question follows `common/writing.md` § Questions: it names
+the repo and the PR or branch, the finding's id and title when it concerns one, what is settled, why it is asked
+now and what each answer changes, with the recommended default; it links the section of report.md or a revy-explain
+page that explains it instead of restating it; one needing more than a line or two goes to `questions-<n>.md` in the
+review directory, rendered per `common/render.md` with the renderer in `~/.revy-explain/config.toml`.
 
 ## Target and state
 `/revy-review [target] [fix]`
@@ -46,24 +53,24 @@ The fixer commits on the reviewed branch. So with `fix`, before step 0 (without 
 for), find the worktree whose checked-out branch's `HEAD` is the target's head commit
 (`git -C <repo> worktree list --porcelain`; no target: the current one). It is `<repo>` from then on; when none
 has it, stop and tell the owner to check the change out. With `fix`, its uncommitted tracked changes are then
-committed there as `wip: revy-review snapshot`, and that commit is head; the final summary says so, and that
-`git reset --soft HEAD~1` undoes it.
+committed there as `wip: revy-review snapshot`, and that commit is head (the final summary names it).
 
 Review directory: `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/`, where `<repo name>` is the basename of
 the main worktree (the parent of `git -C <repo> rev-parse --path-format=absolute --git-common-dir`), so every
 worktree of one repository shares it; `<slug>` is `target` with `/` → `-`, kept by every later review of the
 change; `<base7>`, `<head7>` are the first 7 characters of each sha.
 An existing one is this review: resume it (the owner may have curated report.md). Scratch files and builds go
-under its `scratch/`; when the review is done, `git -C <repo> worktree remove --force` each worktree still under
-`scratch/`, then delete `scratch/`. No other worktree is touched.
+under its `scratch/`. At the end of the review (with `fix`: of the loop), once the last subagent using it has
+replied, `git -C <repo> worktree remove --force` each worktree still under `scratch/`, then delete `scratch/`. No
+other worktree is touched.
 
 Done when `state.json` holds `{"repo": "<abs path>", "target": "<target>", "base": "<sha>", "head": "<sha>",
 "mode": "self" | "team", "round": 1, "skill": "<this skill's directory>"}`.
 
 ## 0. Setup and gate
 Run `revy-review rules > rules.txt`; subagents read it by path, so the index stays out of your context. On a
-non-zero exit, read only its error lines: the owner fixes those files, or the review continues without them (with
-`fix`: listed in the final summary). You edit no rule file.
+non-zero exit, read only its error lines and ask the owner whether to fix those files or continue without them
+(with `fix`: continue; the final summary lists them). You edit no rule file.
 
 Then dispatch together:
 - **Setup**: `setup.md` part `inventory`, `fast`; inputs: repo, base, head, the review directory. Ask the owner,
@@ -77,10 +84,11 @@ Done when `capabilities.md` is final, the baseline is dispatched, the gate has r
 
 `blocks: true` in `check`'s `problem.json` line stops the review here: dispatch the verifier (step 2) on the gate
 items alone, run `sync`, and relay its summary (with `fix`: to no one yet).
-- Self mode: offer to fix them; with `fix`, fix them unasked. One fixer (4a step 2) takes every `C<k>` gate finding,
-  with every `S<k>` excluded, once, outside 4a's round count. Then review `base..<new head>` from step 0 in its own
-  directory, with `capabilities.md` copied in and, of setup, only its `baseline` part. When the gate still blocks,
-  stop: its findings go to the final summary.
+- Self mode: offer to fix them; with `fix`, fix them unasked. One fixer (4a step 2), once, takes this gate-only
+  `verified.json`, where the verifier merged the gate items into `F<k>` findings; every finding merged only from
+  `S<k>` items is excluded. Then review `base..<new head>` from step 0 in its own directory, with `capabilities.md`
+  copied in and, of setup, only its `baseline` part. That review is round 1 of the loop (`round` 1; 4a's 5-round cap
+  counts from it). When its gate still blocks, stop: its findings and its `sync` verdict go to the final summary.
 - Team mode: ask whether to run the deep review anyway. If so, delete `verified.json` and `report.md` and go on
   to step 1 in this directory.
 
@@ -120,22 +128,18 @@ adversary returns with suspicions, dispatch investigators the same way, once, fo
 Done when every adversary and investigator dispatched has returned and `check` is clean.
 
 ## 2. Verify
-When every review file shows 0 findings and 0 suspicions in `check`'s counts, and in round 1 `check` lists no gate
-items, write `verified.json` as `{"findings": [], "dropped": []}` and delete every `revy/<head7>/proofs-*` branch.
-Otherwise dispatch one verifier with `verifier.md`, `strong`; inputs: repo, base, head, the review directory,
-whether `fix` runs.
+Dispatch one verifier with `verifier.md`, `strong`, also when no review holds a finding: it writes `verified.json`.
+Inputs: repo, base, head, the review directory, whether `fix` runs.
 
 Done when `check` is clean.
 
 ## 3. Report
-`revy-review sync` renders `report.md` and prints its summary. Relay that summary, with the report's path, to the
-owner; in the fix loop, to no one. End the relay with the line `verdict: <v>` and the items that decide it, `<v>`
-exactly one of: `ready` (no blocking or non-blocking finding open), `ready after minor fixes` (only non-blocking
-findings open), `not ready` (a blocking finding or a `not_met` core criterion open). Done when `sync` is clean.
+`revy-review sync` renders `report.md` and prints its summary, `verdict:` line first. Relay that summary, with the
+report's path, to the owner; in the fix loop, to no one. Done when `sync` is clean.
 
 Outside the fix loop (team mode, and self mode without `fix`): right after sync, dispatch one background
-explainer, `strong`. revy-explain is not model-invocable, so it reads its `SKILL.md` in the skills directory beside
-this skill (e.g. `~/.claude/skills/revy-explain/SKILL.md`) and follows it in `review-report` mode on
+explainer, `strong`. revy-explain is not model-invocable, so it reads `~/.claude/skills/revy-explain/SKILL.md` (the
+installed one: this skill may run from a git worktree) and follows it in `review-report` mode on
 `<review dir>/report.md`, with the repo and the reviewed revision = head. Pre-answer its step-1 questions:
 scope = that report; renderer = the one in `~/.revy-explain/config.toml`; anything else = its recommended default.
 It returns the render path, the Answer line and the Gaps, or that revy-explain or its renderer is missing: then
@@ -153,31 +157,60 @@ re-review, fix …. Every round still runs steps 2 and 3, since the fixer works 
    state as a comment where the code relies on it; else its id joins the exclusions.
 2. **Fix.** Dispatch one fixer with `fixer.md`, `strong`; inputs: repo, the review's original base, this round's
    review directory (the fixer takes every finding in its `verified.json`), the exclusions (the owner's, the
-   questions answered in step 1, and per earlier round its `verified.json` path with the ids its fixer listed), the
-   confirmed questions, the output path `fix-suite.md`. Round 5 dispatches none: its new findings are listed, not
-   fixed, and the loop stops.
+   questions answered in step 1, and per earlier round its `verified.json` path with the ids its fixer's reply lines
+   mark `listed`), the confirmed questions, the output path `fix-suite.md`. Round 5 dispatches none: its new
+   findings are listed, not fixed, and the loop stops.
 3. **Decide.** Another round follows when the fixer's reply has a blocking finding `fixed`, or a non-blocking one
    in a round that was not `light`. Otherwise the loop stops.
-4. **Next round.** Review the fix range `<commit before the fixes>..<round commit>` as its own target, never the
+4. **Next round.** Review the fix range `<commit before the fixes>..<round commit>` as its base and head, never the
    whole change again; impact is still traced repo-wide. Its directory gets `capabilities.md`, `rules.txt` and
    `problem.json` copied in whole (reviewers use its statement and criteria; `check` skips its sites and gate items
-   after round 1) and `fix-suite.md` as `baseline.md`; its `state.json` has `round` + 1 and round 1's `specialists`,
-   each dispatched with round 1's files. Depth follows what this round fixed, first match: `full`, why
-   `contract change: <fixer's line>`; `focused`, why `blocking fixed: <titles>`; `light`, why
+   after round 1) and `fix-suite.md` as `baseline.md`; its `state.json` has round 1's `target`, `round` + 1 and
+   round 1's `specialists`, each dispatched with round 1's files. Depth follows what this round fixed, first match:
+   `full`, why `contract change: <fixer's line>`; `focused`, why `blocking fixed: <titles>`; `light`, why
    `only minor fixes`. The `focus` names `<this round's dir>/verified.json` and, per fixed finding, its id and
-   regression test, never the findings left open. Go to step 1.
+   regression test, or `fixed, no test` and the fixer's line on what changed; never the findings left open. Go to
+   step 1.
 
 When the loop has stopped with unresolved suspicions — the owner's to settle — dispatch the explainer of step 3 on
 them alone: the `## Suspicions (unconfirmed)` sections of every round's `report.md` (pass their paths; each report's
 revision is `head` in its round's `state.json`), each suspicion explained as a finding, its check included. Wait for
-it; its render path goes in the final summary, or, when revy-explain is missing or fails, the reason does (no
-question to the owner).
+it; when revy-explain is missing or fails, the final summary gives the reason (no question to the owner).
 
-Done when the loop has stopped and the owner has the final summary (with the suspicions' explanation, when any): step
-3's `verdict:` line on what is left open; per round, its depth, what it fixed and its commit; then what is open:
-unresolved suspicions with their checks, defects not reproduced, those fixed but not reproducible here, findings
-listed (out of scope, needs owner, proof conflicts, round 5), setup's suggestions, skipped rule errors and untracked
-files the review did not see.
+Then delete every `revy/<h>/proofs-*` branch, `<h>` each round's head7: the fixer ported their tests. Keep only a
+branch holding the proof of a finding listed `proof conflicts`.
+
+Done when round 1's review directory holds the final summary, `summary.md`, which callers such as other skills
+read, and the owner has its path. Its verdict covers what is left open, from every fixer's reply lines
+`<F<k>> [<severity>] …: listed — …`, round 5's findings and the unresolved suspicions: `not ready` on any blocking
+one or any suspicion, else `ready after minor fixes` on any non-blocking one, else `ready`. Its shape, ids as
+`<round>/F<k>`, an empty section reading `- none`:
+
+```
+verdict: <ready | ready after minor fixes | not ready>
+
+## Rounds
+- snapshot <sha>: `git reset --soft HEAD~1` undoes it             (only when one was made)
+- gate fix: fixed <ids>; commit <sha>                              (only after a blocking gate)
+- <k>: <depth> — <why>; fixed <ids> | nothing; commit <sha | none>
+
+## Open
+- suspicion: <claim> — check: <check>; explained: <render path | why not>
+- needs owner: <id> [<severity>] <title> — <its question, as Owner questions says>
+- not reproduced | fixed, not reproducible here: <id> [<severity>] <title>
+- out of scope: <id> [<severity>] <title>
+- proof conflicts: <id> [<severity>] <title> — kept branch <name>
+- round 5: <id> [<severity>] <title>
+
+## Setup suggestions
+- <what it adds> — `<command>`
+
+## Skipped rule errors
+- <error line>
+
+## Untracked files
+- <path>
+```
 
 ## 4b. Team mode
 1. The owner curates `report.md` (per finding `post: yes|no`, severity, title, body; `## My findings` takes
@@ -185,7 +218,7 @@ files the review did not see.
    `voice.md`'s tone. Run `revy-review sync` until clean; a site outside the diff is a warning: tell the owner it
    would post as a general comment.
 2. `revy-review comments` prints the post-ready comments.
-3. Confirm the scope with the owner: repository, PR/MR, how many comments, posted as a draft/pending review.
+3. Ask the owner to confirm the scope: repository, PR/MR, how many comments, posted as a draft/pending review.
 4. Post them as a draft/pending review with whatever forge tool exists, only to the confirmed repository and PR/MR.
 5. Done when every comment is confirmed inline at its intended `path:line`, or the owner has the list of those
    that are not, and the owner has the explanation's path (or why it failed).
