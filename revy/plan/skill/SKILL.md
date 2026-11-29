@@ -165,7 +165,7 @@ shape — the exact slice name first, as dispatchers match on it:
 - <slice name> — needs: <slice name, slice name | none>
   - files: <path>, one sub-bullet each when several
   - verify: <command or manual check>
-  - as a user: <what the user does and sees, and where>
+  - as a user (<adds | changes | keeps>): <what the user does and sees, and where>
 ```
 
 ## Follow-ups
