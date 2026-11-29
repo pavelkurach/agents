@@ -5,25 +5,23 @@ description: Review a change for what it breaks — a PR/MR (number or URL), a c
 
 # revy-review
 
-You coordinate; subagents do the work. Your own actions: resolving the target (`git rev-parse`, `git merge-base`,
-`git stash create`, `git status`, `git worktree list`, the snapshot commit; each as `git -C <repo>`), writing
-`state.json`, running `revy-review` commands, creating and deleting files in review directories, finding
-(`git -C <repo> branch --contains <commit> --list 'revy/*/proofs-*'`) and deleting proofs branches, talking to the
-owner, and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
-and running tests go to a subagent, so your context holds only state and results.
+You coordinate; subagents do the work. Your own actions: resolving the target and making the snapshot commit,
+writing `state.json`, running `revy-review` commands, creating and deleting files in review directories, finding and
+deleting proofs branches, talking to the owner, and in team mode editing report.md on the owner's word and posting.
+Reading code, writing code or tests and running tests go to a subagent, so your context holds only state and results.
 
 Dispatch each subagent with your harness's mechanism: tell it to read the named brief (in this skill's directory) and
 follow it, with the listed inputs, at its tier. Launch parallel subagents together and wait for each one's completion
-notification before using its result; never poll (sleep, shell loops). A subagent that ends without its expected
-output (rate limit, crash) is dispatched once more with the same brief, told what of its output already exists, to
-redo only what is missing. You alone talk to the owner; subagents run to the end. With no subagent tool (this run is
-nested too deep to dispatch), never do a step's work yourself: stop before that step and report a blocker naming the
-step, the subagents it needs, and the fix: run revy-review from a shallower level, or raise
-`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in `settings.json`'s `env` (subagent layers below the main conversation,
-default 3). Every brief runs its commands in its own workspace (`git -C <workspace>`, or `cd` into it); only the
-fixer's brief touches `<repo>`'s checkout. After every fixer, confirm `git -C <repo> branch --show-current` prints
-`<branch>` (Target and state); when it does not, the loop stops on `wrong branch: <what is checked out>`, as on the
-fixer's reply (4a step 3).
+before using its result; never poll (sleep, shell loops). A subagent that ends without its expected output (rate
+limit, crash) is dispatched once more with the same brief, told what of its output already exists, to redo only what
+is missing. You alone talk to the owner; subagents run to the end. When you cannot dispatch a subagent (this run is
+nested too deep), never do a step's work yourself: stop before that step and report a blocker naming the step, the
+subagents it needs, and the fix: run revy-review from a shallower level, or raise the harness's subagent nesting
+limit. Run your git commands as `git -C <repo>`, and every brief runs its commands in its own workspace
+(`git -C <workspace>`, or `cd` into it): a bare command in the reviewed checkout detached it in a trial. Only the
+fixer's brief touches `<repo>`'s checkout. For the same reason, after every fixer confirm
+`git -C <repo> branch --show-current` prints `<branch>` (Target and state); when it does not, the loop stops on
+`wrong branch: <what is checked out>`, as on the fixer's reply (4a step 3).
 
 | Tier | Model | Roles |
 |---|---|---|
@@ -57,23 +55,21 @@ Mode: `self` for the owner's own change (no target, own commit or range, or `fix
 PR/MR. Ask if unclear.
 
 The fixer commits on the reviewed branch. So with `fix`, before step 0 (without it, before a fixer the owner asks
-for), find the worktree whose checked-out branch's `HEAD` is the target's head commit (`git -C <repo> worktree list
---porcelain`: an entry with a `branch refs/heads/<branch>` line, never a `detached` one; no target: the current one,
-when it is on a branch). It is `<repo>` and `<branch>` the fixer's branch from then on; when none has it, stop and
-tell the owner to check the change out on its branch. With `fix`, or when `head` is a `git stash create` commit, its
-uncommitted tracked changes are committed there as `wip: revy-review snapshot` (for a stash `head`, before the
-lookup, so it finds the branch), and that commit is head (the final summary names it).
+for), find the worktree with a branch checked out at the target's head commit (never a detached one; no target:
+the current one, when it is on a branch). It is `<repo>` and `<branch>` the fixer's branch from then on; when none
+has it, stop and tell the owner to check the change out on its branch. With `fix`, or when `head` is a
+`git stash create` commit, its uncommitted tracked changes are committed there as `wip: revy-review snapshot` (for a
+stash `head`, before the lookup, so it finds the branch), and that commit is head (the final summary names it).
 
 Review directory: `~/.revy/reviews/<repo name>/<slug>/<base7>..<head7>/`, where `<repo name>` is the basename of
-the main worktree (the parent of `git -C <repo> rev-parse --path-format=absolute --git-common-dir`), so every
-worktree of one repository shares it; `<slug>` is `pr-<number>` for a PR (`mr-<number>` for a GitLab MR); for a
-range `<A>..<B>`, from the branch, never the range: `<B>` when it names a branch, else the branch checked out at `<B>`
+the main worktree (the parent of the repository's common git directory), so every worktree of one repository shares
+it; `<slug>` is `pr-<number>` for a PR (`mr-<number>` for a GitLab MR); for a range `<A>..<B>`, from the branch,
+never the range: `<B>` when it names a branch, else the branch checked out at `<B>`
 (for `HEAD`, the current one), else `<B>`'s short sha; else `target`; `/` → `-` in each, and every later review of
 the change keeps it; `<base7>`, `<head7>` are the first 7 characters of each sha.
 An existing one is this review: resume it (the owner may have curated report.md). Scratch files and builds go
 under its `scratch/`. At the end of the review (with `fix`: of the loop), once the last subagent using it has
-replied, `git -C <repo> worktree remove --force` each worktree still under `scratch/`, then delete `scratch/`. No
-other worktree is touched.
+replied, force-remove each worktree still under `scratch/`, then delete `scratch/`. No other worktree is touched.
 
 Done when `state.json` holds `{"repo": "<abs path>", "target": "<target>", "base": "<sha>", "head": "<sha>",
 "mode": "self" | "team", "round": 1, "skill": "<this skill's directory>"}`.
@@ -151,13 +147,13 @@ clean.
 
 Outside the fix loop (team mode, and self mode without `fix`): right after sync, dispatch one background explainer,
 `strong`. Tell it: the owner invoked revy-review, which runs revy-explain on the owner's behalf as part of that
-request; revy-explain is not model-invocable, so the Skill tool refusing it is expected, and it reads
-`~/.claude/skills/revy-explain/SKILL.md` (the installed one: this skill may run from a git worktree) and follows it
-in `review-report` mode on `<review dir>/report.md`, with the repo and the reviewed revision = head. Pre-answer its
-step-1 questions: scope = that report; renderer = the one in `~/.revy-explain/config.toml`; anything else = its
-recommended default. It returns the render path, the Answer line and the Gaps, or that revy-explain or its renderer
-is missing: then ask the owner and dispatch it again. Go on to 4a or 4b meanwhile and hand the owner its result when
-it lands.
+request; revy-explain is not model-invocable, so the harness's skill invocation refusing it is expected, and it reads
+the installed `revy-explain` skill's SKILL.md (not a copy beside this one: this skill may run from a git worktree)
+and follows it in `review-report` mode on `<review dir>/report.md`, with the repo and the reviewed revision = head.
+Pre-answer its step-1 questions: scope = that report; renderer = the one in `~/.revy-explain/config.toml`; anything
+else = its recommended default. It returns the render path, the Answer line and the Gaps, or that revy-explain or
+its renderer is missing: then ask the owner and dispatch it again. Go on to 4a or 4b meanwhile and hand the owner its
+result when it lands.
 
 ## 4a. Self mode
 Without `fix`, step 3's summary and the explanation are the delivery; when the owner then asks for fixes ("fix

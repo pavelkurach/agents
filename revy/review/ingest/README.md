@@ -6,7 +6,8 @@ concise and generic, has a fresh subagent critique each draft, shows you every p
 files only after you approve them: to `~/.revy-review/rules/` by default, or to the shipped `skill/rules/` when you say
 a rule is generic enough. When the source covers a whole domain it can also propose a specialist reviewer.
 
-Install (from the repository root):
+Install (from the repository root) by linking it into your harness's skills directory (Claude Code:
+`~/.claude/skills`):
 
 ```sh
 ln -s $PWD/revy/review/ingest ~/.claude/skills/revy-rules-ingest

@@ -5,8 +5,8 @@ one-line goal when they gave one.
 
 You decide, before any deep review, whether the change `<base>..<head>` in `<repo>` addresses the problem it is
 meant to solve, how deep its review goes and which specialists join it. Decide on your own and read whatever code
-you need, at head through `git -C <repo> show <head>:<path>` or a detached worktree under `<review dir>/scratch/gate`
-(removed before you reply); `<repo>`'s own checkout stays exactly as it is.
+you need at head, from git or a detached worktree under `<review dir>/scratch/gate` (removed before you reply), with
+every command run there or as `git -C <repo>`: `<repo>`'s own checkout stays exactly as it is.
 
 0. **Sources.** Collect them yourself: the PR/MR title and description and every ticket or issue they link (with
    whatever forge tool exists), and the commit messages in `<base>..<head>`. A commit message or PR title that
@@ -38,8 +38,8 @@ you need, at head through `git -C <repo> show <head>:<path>` or a detached workt
    each become one `S<k>` entry whose `why` asks to split it and lists the seams: by concern, by layer, by owner, or
    refactor first.
 6. **blocks**: true when any core criterion is `not_met`, or every criterion is `not_met` or `partly`.
-7. **Depth.** It sets how many lens reviewers run. Read the diff stat and hunks; where a hunk's reach decides the
-   level, look further at head.
+7. **Depth.** It sets how many lens reviewers run. Where a hunk's reach decides the level, look beyond the diff at
+   head.
    - `full`: the change alters a contract with consumers outside the diff (signature, behaviour, default, error,
      schema, wire/file/config format), or touches concurrency, persistence or migrations, security or authz, money,
      cross-boundary error handling or public API. Typical for a non-trivial change.

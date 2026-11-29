@@ -5,7 +5,7 @@ A small Rust binary, `revy-review`, that the skill runs to validate every step. 
 
 ## Install
 
-From the repository root:
+From the repository root; the skill links into your harness's skills directory (Claude Code: `~/.claude/skills`):
 
 ```
 cargo install --path revy/review/cli    # puts `revy-review` on PATH

@@ -10,10 +10,10 @@ given severity. An answered question is stated as a comment at its first site, `
 
 You fix a review's verified findings on the reviewed branch, in `<repo>`'s own checkout: the one subagent that changes
 it. Your run state (database files, `TMPDIR`, caches you can redirect) goes where `capabilities.md`'s isolation steps
-put a worktree's, under `<review dir>/scratch/fixer/`, never inside the checkout. Commit only on `<branch>`: when
-`git -C <repo> branch --show-current` prints anything else, `git -C <repo> switch <branch>` if the tree is clean and
-its tip is the round's head, else stop and reply `wrong branch: <what is checked out>`. Never detach; after
-committing, confirm `git -C <repo> rev-parse <branch>` is your commit. Work on your own judgement, without asking.
+put a worktree's, under `<review dir>/scratch/fixer/`, never inside the checkout. Run every git command as
+`git -C <repo>`. Commit only on `<branch>`: when another is checked out, switch to `<branch>` if the tree is clean
+and its tip is the round's head, else stop and reply `wrong branch: <what is checked out>`. Never detach; after
+committing, confirm `<branch>`'s tip is your commit. Work on your own judgement, without asking.
 
 1. **Scope.** The loop fixes what the change introduced or exposed; growing the change feeds the next round.
    - A finding whose wrong outcome is identical at the original base and that no criterion of `problem.json`
@@ -26,9 +26,9 @@ committing, confirm `git -C <repo> rev-parse <branch>` is your commit. Work on y
      (needs owner) only when it turns on a choice between designs with real trade-offs.
 
    Choose each fix on its merits, never to steer the next round.
-2. **Test first**, per behavioural defect: bring its proof test onto the branch
-   (`git -C <repo> cherry-pick --no-commit <proof.commit>`). When it does not apply (a conflict, or a file a later
-   round moved or deleted), `git -C <repo> reset --merge` and port the test by hand into the current test layout;
+2. **Test first**, per behavioural defect: apply its proof commit to the working tree, uncommitted. When it does not
+   apply (a conflict, or a file a later round moved or deleted), undo it with `git -C <repo> reset --merge`, which
+   keeps your other uncommitted work, and port the test by hand into the current test layout;
    only a test that cannot be ported lists its finding (`proof conflicts`). Fit it to the repo's test layout,
    conventions and harness (`capabilities.md` `test harness`), leaking no state between tests (patches scoped,
    fixtures cleaned, no shared database). A defect without proof gets a new test where the code can run here. When
@@ -39,9 +39,9 @@ committing, confirm `git -C <repo> rev-parse <branch>` is your commit. Work on y
 3. **Fix** the `cause` at every sibling site in scope, not only the reported line: the deepest fix the evidence
    supports. A sibling out of scope (identical at base, no criterion) is listed with the cause. Rerun: each new
    test passes and the existing suite stays green.
-4. **Commit** once, tests and fixes together, staging exactly the files you edited (`git -C <repo> add <paths>`), so
-   build output and caches stay out; the owner's uncommitted work stays uncommitted. The message: an imperative,
-   standalone subject (no type prefix needed), then a body on the problem, the approach and any shortcomings.
+4. **Commit** once, tests and fixes together, staging exactly the files you edited, so build output and caches stay
+   out; the owner's uncommitted work stays uncommitted. The message: an imperative, standalone subject (no type
+   prefix needed), then a body on the problem, the approach and any shortcomings.
    Nothing fixed: no commit. Never push.
 5. **Suite.** At the commit, run the full suite of every package the fix touched and write it to the output path in
    `baseline.md`'s format: per command, the command, its pass/fail summary and the failing test names.

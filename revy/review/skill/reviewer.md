@@ -55,8 +55,8 @@ every probe you run. Fall back to reading source and grep only where it lists no
 
 ## Context: learn why the code is the way it is
 - `problem.json` carries the ticket; open a linked thread only when a finding turns on it.
-- `git -C <repo> log -p <head> -- <path>` and `git -C <repo> blame <head> -- <path>` the functions and lines the
-  diff touches: earlier fixes and their messages are constraints the change must keep.
+- Read the history of the functions and lines the diff touches: earlier fixes and their messages are constraints the
+  change must keep.
 - Read the comments, TODOs and docstrings in and around the touched code at base: one that warns against what the
   change now does, or states an assumption it breaks, is a constraint it must answer; one the change makes false, a
   TODO it resolves included, is a finding.
