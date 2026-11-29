@@ -50,7 +50,8 @@ out a section with nothing in it, or write one line where silence would be ambig
 
 ## presentation.md
 
-Instructions for a renderer that knows nothing about the plan, written for any renderer. It decides how the
+Instructions for a renderer that knows nothing about the plan, written for any renderer: ask for a look by what
+it shows (a before/after pair, a card per slice, a badge per test status), and the renderer picks its nearest form. It decides how the
 page looks; `plan.md` decides what it says, and the renderer keeps every item.
 
 Everything it names already exists in `plan.md`; content the look needs goes into `plan.md` first. Write:

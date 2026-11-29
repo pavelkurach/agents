@@ -44,7 +44,8 @@ Plan directory: `~/.revy-plan/plans/<slug>/`, the slug a kebab-case noun phrase 
 | `scratch/` | subagent outputs, checkpoints, worktrees | subagents |
 
 `Status` names the current step and what remains; update it after every step. Before step 1, read the `Problem`
-of each `~/.revy-plan/plans/*/log.md`: one whose request matches this one is this run. Resume it from its
+of each plan directory's `log.md` under `~/.revy-plan/plans/` (directories without one are not plans): one
+whose request matches this one is this run. Resume it from its
 `Status`, or, when step 8 is done, handle the request per § Follow-ups.
 
 ## Baseline

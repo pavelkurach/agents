@@ -71,7 +71,8 @@ Prove the seam, at the smallest cost that proves it:
   Otherwise run a probe through the seam.
 - **Guards the constraint** — for each constraint the plan exists to protect, show a test at the seam goes red
   on a build that violates it: a throwaway prototype of just enough of the change for the test to run, then the
-  same prototype with the constraint broken — the smallest that shows it, never the full implementation. A seam
+  same prototype with the constraint broken — the smallest that shows it, never the full implementation. The plan
+  stays the design: where the prototype departs from it, its evidence line names the departure. A seam
   that stays green against the violation does not guard it.
 
 Every probe and prototype runs inside the project's own test harness, in a worktree of the snapshot under
