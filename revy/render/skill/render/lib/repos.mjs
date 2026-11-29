@@ -2,7 +2,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { isNetworkRemote, parseRemote } from './remote.mjs';
+import { RESERVED_ALIASES } from './paths.mjs';
+import { isNetworkRemote, parseLinkBase, parseRemote } from './remote.mjs';
 
 export class FatalError extends Error {}
 
@@ -29,6 +30,8 @@ export function parseRepoArgs(args) {
     root: path.resolve(r.root),
     primary: i === firstUnaliased,
   }));
+  const reserved = repos.find((r) => RESERVED_ALIASES.includes(r.alias));
+  if (reserved) throw new FatalError(`--repo alias "${reserved.alias}" is reserved for citations outside every repo; pick another alias`);
   const dup = repos.find((r, i) => repos.findIndex((o) => o.alias === r.alias) !== i);
   if (dup) throw new FatalError(`duplicate --repo alias "${dup.alias}"; give one an explicit alias=path`);
   return repos;
@@ -53,6 +56,34 @@ export function withLocalRoots(repos, args) {
     local.set(repo.alias, path.resolve(m ? m[2] : arg));
   });
   return repos.map((r) => ({ ...r, local: local.get(r.alias) ?? r.root }));
+}
+
+/**
+ * `--link <web-url>@<sha>` or `--link <alias>=<web-url>@<sha>`: the forge commit a repo's code links point at, the
+ * unaliased one for the primary repo (and, with no --repo, for every path).
+ * @param {ReturnType<typeof openRepo>[]} repos @param {string[]} args
+ * @returns {{ link: import('./paths.mjs').LinkBase | undefined, links: Map<string, import('./paths.mjs').LinkBase> }}
+ */
+export function linkBasesOf(repos, args) {
+  let link;
+  const links = new Map();
+  args.forEach((arg) => {
+    const m = /^([A-Za-z0-9_-]+)=(.+)$/.exec(arg);
+    const base = parseLinkBase(m ? m[2] : arg, arg);
+    const repo = m ? repos.find((r) => r.alias === m[1]) : repos.find((r) => r.primary);
+    if (m && !repo) throw new FatalError(`--link ${arg} names no --repo alias; aliases: ${repos.map((r) => r.alias).join(', ')}`);
+    if (repo?.git && !repo.git.hasCommit(base.ref)) {
+      throw new FatalError(`--link sha ${base.ref} is not a commit in --repo ${repo.root}; fetch it or pick a sha the repo has`);
+    }
+    if (repo && !repo.primary) {
+      if (links.has(repo.alias)) throw new FatalError(`--link given twice for --repo ${repo.alias}`);
+      links.set(repo.alias, base);
+      return;
+    }
+    if (link) throw new FatalError(repo ? `--link given twice for --repo ${repo.alias}` : '--link given twice');
+    link = base;
+  });
+  return { link, links };
 }
 
 /** The file `rel` under `dir`, as an absolute path, when it is a file there; else undefined. */

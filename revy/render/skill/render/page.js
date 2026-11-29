@@ -145,6 +145,7 @@
     const fill = (tip, el) => {
       const note = el.dataset.note && document.getElementById(el.dataset.note);
       tip.classList.toggle('tip-note', Boolean(note));
+      tip.classList.remove('tip-ev', 'is-clipped', 'is-expanded');
       if (el.dataset.preview !== undefined) {
         tip.replaceChildren(...previewOf(targetOf(el)));
         el.setAttribute('aria-describedby', tip.id);
@@ -158,6 +159,16 @@
       const definition = el.matches('a.term, a.node-term') && [...document.querySelectorAll('dl.glossary dd')]
         .find((dd) => words(dd) === el.dataset.tip);
       const body = (entry && entry.querySelector(':scope > dd')) || definition || (entry && entry.matches('li') ? entry : null);
+      if (!note && body && el.matches('a.ev')) {
+        // A ledger entry can run to a page; its popup holds a narrow card cut at a height, the rest behind "more".
+        const card = document.createElement('div');
+        card.className = 'tip-body';
+        card.append(...bareCopy(body).childNodes);
+        tip.replaceChildren(card);
+        tip.classList.add('tip-ev', 'tip-note');
+        el.setAttribute('aria-describedby', tip.id);
+        return;
+      }
       if (!note && body) {
         tip.replaceChildren(...bareCopy(body).childNodes);
         // A popup holding a link stays open while the pointer moves into it, so the link can be followed.
@@ -183,13 +194,35 @@
       l.owner = el;
       fill(l.tip, el);
       l.tip.hidden = false;
+      clipCard(l.tip, () => place(l.tip, el));
+      place(l.tip, el);
+    };
+    /** A card taller than its cut gets a "more" toggle that opens it in place; `moved` re-places the grown popup. */
+    const clipCard = (tip, moved) => {
+      const card = tip.classList.contains('tip-ev') && tip.querySelector('.tip-body');
+      if (!card || card.scrollHeight <= card.clientHeight + 1) return;
+      tip.classList.add('is-clipped');
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'tip-more';
+      more.textContent = 'more';
+      more.setAttribute('aria-expanded', 'false');
+      more.addEventListener('click', () => {
+        const open = tip.classList.toggle('is-expanded');
+        more.textContent = open ? 'less' : 'more';
+        more.setAttribute('aria-expanded', String(open));
+        moved();
+      });
+      tip.append(more);
+    };
+    const place = (tip, el) => {
       const r = el.getBoundingClientRect();
-      const w = l.tip.offsetWidth;
-      const h = l.tip.offsetHeight;
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
       const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
       const below = r.bottom + 8 + h <= innerHeight;
-      l.tip.style.left = `${left}px`;
-      l.tip.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`;
+      tip.style.left = `${left}px`;
+      tip.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`;
     };
     // Leaving a chunk for its note's tip must not close it, so closing waits a moment for the pointer to arrive.
     const CLOSE_GRACE_MS = 160;
@@ -913,6 +946,117 @@
     });
   }
 
+  const FIT_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h5M4 5.5 6.5 8 4 10.5M15 8h-5M12 5.5 9.5 8l2.5 2.5M8 2.5v11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  /**
+   * Every code block and diff zooms like a diagram: −, the level, +, Fit above it. Fit shrinks the text until the
+   * longest line fits, down to a 10px floor, then the block scrolls. A block opens at the page's choice — the toggle
+   * beside the theme toggle, remembered — else at Fit when it is a side-by-side diff (which Fit leaves at 100% when
+   * it already fits), else at 100%; zooming a block by hand holds for that block alone. Zoom resizes only the text,
+   * so notes, line links and the paired scrolling of a diff's sides keep working.
+   */
+  function codeZoom() {
+    const KEY = 'revy-code-zoom';
+    const FLOOR_PX = 10;
+    const MAX_ZOOM = 2;
+    const SNAP_TO_REST = 0.01;
+    // Padding does not shrink with the text, so one proportional step can leave a sliver over; a few more close it.
+    const FIT_PASSES = 6;
+    const units = [
+      ...document.querySelectorAll('figure.codefig'),
+      ...[...document.querySelectorAll('.codeblock')].filter((b) => !b.closest('figure')),
+    ];
+    if (!units.length) return;
+    let choice = remembered(KEY, ['fit', 'actual']);
+    const toggles = [...document.querySelectorAll('.theme-toggle')].map((theme) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'code-fit-toggle';
+      b.innerHTML = FIT_ICON;
+      theme.before(b);
+      return b;
+    });
+    const paint = () => toggles.forEach((b) => {
+      b.setAttribute('aria-pressed', String(choice === 'fit'));
+      b.setAttribute('aria-label', choice === 'fit' ? 'Show all code at 100%' : 'Fit all code to width');
+      b.title = b.getAttribute('aria-label');
+    });
+    const zoomers = units.map((unit) => {
+      let host = unit;
+      if (!unit.matches('figure')) {
+        host = document.createElement('div');
+        host.className = 'code-wrap';
+        unit.before(host);
+        host.append(unit);
+      }
+      const bar = document.createElement('div');
+      bar.className = 'fig-controls code-controls';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Code tools');
+      const views = host.querySelector(':scope > .diff-views');
+      if (views) bar.append(views);
+      const group = document.createElement('span');
+      group.className = 'fig-group zoom-tools';
+      group.innerHTML = '<button type="button" data-z="out" aria-label="Zoom out">−</button><output aria-live="polite" aria-label="Zoom level">100%</output>'
+        + '<button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="fit" aria-label="Fit to width">Fit</button>';
+      group.querySelectorAll('button').forEach((b) => { b.title = b.getAttribute('aria-label'); });
+      bar.append(group);
+      host.querySelector(':scope > .codeblock').before(bar);
+      const out = group.querySelector('output');
+      const base = parseFloat(getComputedStyle(host.querySelector('.codeblock pre')).fontSize);
+      const floor = FLOOR_PX / base;
+      const boxes = () => [...host.querySelectorAll('.codeblock:not(.diff-split), .split-side')].filter((b) => b.clientWidth > 0);
+      let scale = 1;
+      let own = null; // the reader's zoom for this block: 'fit' or a level
+      const set = (s) => {
+        scale = s;
+        host.style.setProperty('--code-px', `${Math.max(FLOOR_PX, Math.round(base * s * 100) / 100)}px`);
+        out.textContent = `${Math.round(s * 100)}%`;
+      };
+      const overflows = () => boxes().some((b) => b.scrollWidth > b.clientWidth + 1);
+      const fit = () => {
+        set(1);
+        for (let pass = 0; pass < FIT_PASSES && scale > floor && overflows(); pass += 1) {
+          set(Math.max(floor, scale * Math.min(...boxes().map((b) => b.clientWidth / b.scrollWidth))));
+        }
+      };
+      const clamp = (s) => (Math.abs(s - 1) < SNAP_TO_REST ? 1 : Math.min(MAX_ZOOM, Math.max(floor, s)));
+      const wanted = () => own ?? (choice === 'actual' ? 1 : choice === 'fit' || host.matches('.diff.is-split') ? 'fit' : 1);
+      const apply = () => {
+        const w = wanted();
+        if (w === 'fit') fit();
+        else set(w);
+      };
+      group.addEventListener('click', (e) => {
+        const z = e.target.closest('button')?.dataset.z;
+        if (!z) return;
+        own = z === 'fit' ? 'fit' : clamp(scale * (z === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP));
+        apply();
+      });
+      // A block in a closed fold has no width until it opens, and a page resize changes what fits.
+      // Only a change of width counts: fitting changes the text's height, which must not refit.
+      const widths = new Map();
+      const resizes = new ResizeObserver((entries) => {
+        const resized = entries.some((en) => widths.get(en.target) !== en.contentRect.width);
+        entries.forEach((en) => widths.set(en.target, en.contentRect.width));
+        if (resized && wanted() === 'fit') fit();
+      });
+      host.querySelectorAll('.codeblock:not(.diff-split), .split-side').forEach((b) => resizes.observe(b));
+      return { apply };
+    });
+    paint();
+    zoomers.forEach((z) => z.apply());
+    toggles.forEach((b) => b.addEventListener('click', () => {
+      choice = choice === 'fit' ? 'actual' : 'fit';
+      try { localStorage.setItem(KEY, choice); } catch { /* storage blocked: the choice lasts this visit */ }
+      paint();
+      zoomers.forEach((z) => z.apply());
+    }));
+    // A diff's view switch shows other boxes, which may fit differently; the switch's own handler has run by now.
+    document.addEventListener('click', (e) => { if (e.target.closest('.diff-views button')) zoomers.forEach((z) => z.apply()); });
+    document.fonts?.ready.then(() => zoomers.forEach((z) => z.apply()));
+  }
+
   /**
    * A box that scrolls sideways fades at each edge that hides content and, until its end is reached, says it scrolls,
    * so a cut-off node or column never reads as the end of the figure or table.
@@ -950,6 +1094,7 @@
     legendFilters();
     stepping();
     zooming();
+    codeZoom();
     scrollCues();
   });
 })();

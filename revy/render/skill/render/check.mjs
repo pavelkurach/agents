@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Opens a rendered page in the system Chrome at three widths in light and dark, and reports what a reader would see as
-// broken: sideways scrolling, SVG text under 12px, labels that leave their shape or overlap, content cut off by its box,
+// broken: sideways scrolling, SVG text under 12px, code text under 10px (the floor of a code block's Fit), labels that leave their shape or overlap, content cut off by its box,
 // headings that sit on what follows, controls without an accessible name, in-page links to ids the page lacks, prose
 // table cells under 12ch, timeline connectors over their step markers, and inline code without its grey pill. Writes a
 // contact sheet of every view's first screen so an agent can look without scripting a browser; with --full it also
@@ -31,6 +31,8 @@ const NO_CHROME = [
   'Install Chrome or set CHROME_PATH to the browser executable.',
 ].join(' ');
 const MIN_TEXT_PX = 12;
+// A code block's Fit shrinks its text to fit the longest line, never below this.
+const MIN_CODE_PX = 10;
 const MIN_HEADING_GAP_PX = 6;
 const VIEW_HEIGHT = 900;
 // Chrome repeats content in very tall captures; 8000 px tiles stay well inside what it draws faithfully.
@@ -119,9 +121,9 @@ export function mergeProblems(viewResults) {
     `✗ ${[section, figure, what].filter((part) => part !== null).join(' · ')} [views: ${views.join(', ')}]`);
 }
 
-/** The smallest SVG text size seen in any view, or null when no view has SVG text. */
-const smallestText = (viewResults) =>
-  viewResults.reduce((min, { smallest }) => (smallest === null || (min !== null && min <= smallest) ? min : smallest), null);
+/** The smallest of `key` (a text size) seen in any view, or null when no view has such text. */
+const smallestOf = (viewResults, key) =>
+  viewResults.reduce((min, { [key]: px }) => (px === null || (min !== null && min <= px) ? min : px), null);
 
 /** The last line a check prints, so a run that printed nothing can never pass for a clean one. */
 export const verdictLine = ({ lines }) => (lines.length
@@ -131,13 +133,13 @@ export const verdictLine = ({ lines }) => (lines.length
 /**
  * Everything the CLI prints after a finished check, and its exit code. `full` is null, or the output dir plus the views
  * that were written as `count` tiles.
- * @param {{ lines: string[], smallest: number | null, sheet: string, full: { dir: string, tiled: { view: { width: number, theme: string }, count: number }[] } | null }} check
+ * @param {{ lines: string[], smallest: number | null, smallestCode: number | null, sheet: string, full: { dir: string, tiled: { view: { width: number, theme: string }, count: number }[] } | null }} check
  * @returns {{ lines: string[], code: 0 | 1 }}
  */
-export function reportLines({ lines, smallest, sheet, full }) {
-  const summary = lines.length
-    ? lines
-    : [`✓ no problems · ${smallest === null ? 'no SVG text' : `smallest SVG text ${smallest}px`}`];
+export function reportLines({ lines, smallest, smallestCode, sheet, full }) {
+  const svg = smallest === null ? 'no SVG text' : `smallest SVG text ${smallest}px (floor ${MIN_TEXT_PX}px)`;
+  const code = smallestCode === null ? 'no code text' : `smallest code text ${smallestCode}px (floor ${MIN_CODE_PX}px, Fit shrinks code to it)`;
+  const summary = lines.length ? lines : [`✓ no problems · ${svg} · ${code}`];
   return {
     lines: [
       ...summary,
@@ -200,8 +202,8 @@ function openAllDetails() {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
-/** Every check in one pass. -> { smallest: px | null, problems: [{ section, figure, what }] } */
-function inspectPage({ minText, headingGap, viewWidth }) {
+/** Every check in one pass. -> { smallest: px | null, smallestCode: px | null, problems: [{ section, figure, what }] } */
+function inspectPage({ minText, minCode, headingGap, viewWidth }) {
   const SVG_HIDDEN = 'defs, marker, symbol, clipPath, mask, pattern';
   const CLIPS = new Set(['hidden', 'clip']);
   const REPLACED = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'INPUT', 'TEXTAREA', 'SELECT', 'OBJECT', 'EMBED']);
@@ -435,9 +437,16 @@ function inspectPage({ minText, headingGap, viewWidth }) {
     .filter((a) => a.getAttribute('href').length > 1 && !onPage(a.getAttribute('href').slice(1)))
     .map((a) => at(a, `link ${quote(a.textContent || a.getAttribute('aria-label') || '')} points at ${a.getAttribute('href')}, which is not on the page`));
 
+  const codeTexts = [...document.querySelectorAll('.codeblock pre')]
+    .filter((p) => clean(p.textContent) && visible(p))
+    .map((p) => ({ p, px: Math.round(parseFloat(getComputedStyle(p).fontSize) * 10) / 10 }));
+  const smallCode = () => codeTexts.filter((x) => x.px < minCode)
+    .map((x) => at(x.p, `code text ${quote(x.p.textContent)} renders at ${x.px}px, under the ${minCode}px floor for code`));
+
   return {
     smallest: svgTexts.length ? Math.min(...svgTexts.map((x) => x.px)) : null,
-    problems: [...pageOverflow(), ...smallText(), ...textFit(), ...clipped(), ...headingCollisions(), ...unnamed(), ...brokenAnchors(), ...narrowCells(), ...railsOverMarkers(), ...barePills()],
+    smallestCode: codeTexts.length ? Math.min(...codeTexts.map((x) => x.px)) : null,
+    problems: [...pageOverflow(), ...smallText(), ...smallCode(), ...textFit(), ...clipped(), ...headingCollisions(), ...unnamed(), ...brokenAnchors(), ...narrowCells(), ...railsOverMarkers(), ...barePills()],
   };
 }
 
@@ -454,7 +463,7 @@ async function checkView(browser, url, { width, theme }, full) {
     const firstScreen = await page.screenshot({ encoding: 'base64' });
     await page.evaluate(openAllDetails);
     let tileCount = 0;
-    const { smallest, problems } = await page.evaluate(inspectPage, { minText: MIN_TEXT_PX, headingGap: MIN_HEADING_GAP_PX, viewWidth: width });
+    const { smallest, smallestCode, problems } = await page.evaluate(inspectPage, { minText: MIN_TEXT_PX, minCode: MIN_CODE_PX, headingGap: MIN_HEADING_GAP_PX, viewWidth: width });
     if (full !== null) {
       // The checks may scroll; a clip is taken from the current scroll position, so return to the top first.
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -465,7 +474,7 @@ async function checkView(browser, url, { width, theme }, full) {
       }
       tileCount = tiles.length;
     }
-    return { view: { width, theme }, smallest, problems, firstScreen, tileCount };
+    return { view: { width, theme }, smallest, smallestCode, problems, firstScreen, tileCount };
   } finally {
     await page.close();
   }
@@ -505,7 +514,7 @@ export async function checkPage(file, { sheet, full = null, chrome = findChrome(
     for (const view of VIEWS) results.push(await checkView(browser, url, view, full));
     await drawSheet(browser, results, sheet);
     const tiled = results.filter((r) => r.tileCount > 1).map((r) => ({ view: r.view, count: r.tileCount }));
-    return { lines: mergeProblems(results), smallest: smallestText(results), sheet, full: full === null ? null : { dir: full, tiled } };
+    return { lines: mergeProblems(results), smallest: smallestOf(results, 'smallest'), smallestCode: smallestOf(results, 'smallestCode'), sheet, full: full === null ? null : { dir: full, tiled } };
   } finally {
     if (browser.connected) await browser.close();
   }

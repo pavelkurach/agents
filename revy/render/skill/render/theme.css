@@ -333,7 +333,7 @@ li.status-item { list-style: none; margin-left: -1.35rem; }
 
 /* ---------- code ---------- */
 .codeblock { position: relative; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
-.codeblock pre { margin: 0; padding: .95rem 1.1rem; background: transparent !important; font: .875rem/1.6 var(--mono); width: max-content; min-width: 100%; tab-size: 4; }
+.codeblock pre { margin: 0; padding: .95rem 1.1rem; background: transparent !important; font: var(--code-px, .875rem)/1.6 var(--mono); width: max-content; min-width: 100%; tab-size: 4; }
 .codeblock code { font-size: inherit; }
 .codeblock .lang { position: sticky; left: 0; display: block; width: max-content; padding: .45rem 1.1rem 0; font: 650 .7rem/1.2 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
 .codeblock .lang + pre { padding-top: .45rem; }
@@ -758,8 +758,10 @@ details.entry:target, details.entry:has(:target) { border-color: var(--accent); 
 .evidence-list > li { min-width: 0; overflow-wrap: anywhere; margin: 0; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; scroll-margin-top: 4rem; }
 .evidence-list > li:target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
 .ev-id { font: 700 var(--t-sm)/1.4 var(--mono); color: var(--accent); }
-.ev-via { font: 650 var(--t-xs)/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.ev-cite { color: var(--ink-2); }
+.ev-via { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
+.ev-badge { display: inline-block; padding: 0 .4em; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--surface-2); color: var(--ink-2); font: 600 var(--t-xs)/1.5 var(--mono); }
+.ev-cite { flex-basis: 100%; color: var(--ink-2); }
+.ev-clause { display: block; }
 .ev-what { flex-basis: 100%; color: var(--ink); }
 .ev-backs { flex-basis: 100%; color: var(--muted); }
 .ev-label { font: 650 var(--t-xs)/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
@@ -793,6 +795,10 @@ details.entry:target, details.entry:has(:target) { border-color: var(--accent); 
 .split-side .line::before { content: attr(data-gutter); width: var(--gut, 5ch); white-space: pre; }
 .split-side .line.diff-filler { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklch, var(--line) 45%, transparent) 6px 7px); }
 .split-side .line.diff-filler::before { content: ''; }
+/* A bare code block's zoom tools sit above it, so the pair keeps the block's own spacing. */
+.code-wrap { margin: 1.25rem 0; }
+.code-wrap > .codeblock { margin: 0; }
+.code-controls .diff-views { margin: 0; }
 .diff-views { display: flex; width: max-content; margin: 0 0 .4rem auto; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .diff-views button { padding: .1rem .55rem; border: 0; background: var(--surface); color: var(--muted); font: 600 var(--t-xs)/1.6 var(--sans); cursor: pointer; }
 .diff-views button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); }
@@ -895,15 +901,17 @@ a.node-link.node-code > .pele-node.removed text { text-decoration: line-through;
 /* Out of flow, so adding the toggle moves nothing that was already on the page. */
 :is(.toc-title, .eyebrow):has(> .theme-toggle) { position: relative; }
 :is(.toc-title, .eyebrow) > .theme-toggle { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
-.theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); cursor: pointer; padding: 0; }
-.theme-toggle:hover { color: var(--ink); background: var(--surface-2); }
-.theme-toggle svg { width: 1rem; height: 1rem; }
+:is(.toc-title, .eyebrow) > .code-fit-toggle { position: absolute; right: 2.15rem; top: 50%; transform: translateY(-50%); }
+.code-fit-toggle[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+:is(.theme-toggle, .code-fit-toggle) { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--ink-2); cursor: pointer; padding: 0; }
+:is(.theme-toggle, .code-fit-toggle):hover { color: var(--ink); background: var(--surface-2); }
+:is(.theme-toggle, .code-fit-toggle) svg { width: 1rem; height: 1rem; }
 .compact-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 25; display: flex; align-items: center; gap: .6rem; padding: .45rem var(--gutter); background: color-mix(in oklch, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); font: 600 var(--t-sm)/1.3 var(--sans); transform: translateY(-110%); visibility: hidden; }
 .compact-bar.is-shown { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: no-preference) { .compact-bar { transition: transform .18s ease, visibility .18s; } }
 .compact-bar .cb-current { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .compact-bar .cb-menu { font: 650 var(--t-xs)/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 4px; padding: .45rem .6rem; cursor: pointer; }
-.compact-bar .theme-toggle { margin: 0; }
+.compact-bar :is(.theme-toggle, .code-fit-toggle) { margin: 0; }
 .compact-bar ol { position: absolute; top: 100%; left: var(--gutter); right: var(--gutter); max-height: 70vh; overflow-y: auto; list-style: none; margin: .25rem 0 0; padding: .4rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 8px 24px oklch(0% 0 0 / .18); }
 .compact-bar ol[hidden] { display: none; }
 .compact-bar ol a { display: block; padding: .45rem .6rem; border-radius: 4px; color: var(--ink-2); text-decoration: none; }
@@ -913,6 +921,16 @@ a.node-link.node-code > .pele-node.removed text { text-decoration: line-through;
 .tip[hidden] { display: none; }
 .tip b { font-family: var(--mono); color: var(--accent); }
 .tip.tip-note { pointer-events: auto; }
+/* An evidence popup: a narrow card, its id and markers on one line, its citation and each clause on lines of their own. */
+.tip.tip-ev { max-width: min(44ch, calc(100vw - 2rem)); }
+.tip-ev .tip-body { max-height: 15rem; overflow: hidden; }
+.tip-ev.is-clipped:not(.is-expanded) .tip-body { mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent); }
+.tip-ev.is-expanded { max-height: calc(100vh - 1rem); overflow-y: auto; }
+.tip-ev.is-expanded .tip-body { max-height: none; }
+.tip-ev :is(.ev-cite, .ev-what, .ev-backs) { display: block; margin-top: .25rem; }
+.tip-ev .ev-id { margin-right: .4rem; }
+.tip-more { display: block; margin-top: .35rem; padding: .1rem .55rem; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: var(--accent); font: 650 var(--t-xs)/1.5 var(--sans); cursor: pointer; }
+.tip-more:hover { background: var(--surface-2); }
 .tip p { margin: 0; }
 .tip .tip-title { font-weight: 650; }
 .tip .tip-title + .tip-line, .tip .tip-title + .tip-thumb { margin-top: .25rem; }
@@ -930,10 +948,11 @@ a.node-link.node-code > .pele-node.removed text { text-decoration: line-through;
 @media print {
   :root { color-scheme: light; }
   body { background: #fff; font-size: 10.5pt; }
-  .toc, .ribbon, .compact-bar, .tip, .fig-controls, .theme-toggle, .col-handle, .table-reset, .path-open { display: none; }
+  .toc, .ribbon, .compact-bar, .tip, .fig-controls, .theme-toggle, .code-fit-toggle, .col-handle, .table-reset, .path-open { display: none; }
   .page { display: block; padding: 0; max-width: none; }
   .scroll, .figure-free { overflow: visible; }
   .codeblock pre, .diagram-src { white-space: pre-wrap; width: auto; }
+  .codeblock pre { font-size: .875rem; }
   .table-wrap, .codeblock, .callout, .figure, .dec, .wv-card, tr { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
   .diagram-frame > svg { min-width: 0 !important; max-width: 100%; }

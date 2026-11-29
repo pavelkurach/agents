@@ -5,6 +5,15 @@ import { blobUrl } from './remote.mjs';
 import { symbolLineIn } from './symbols.mjs';
 import { CODE_EXTENSIONS } from './autocode.mjs';
 
+// Marks a source cited for reference only, outside every --repo (`external:~/.cargo/registry/…/poll.rs:L438`).
+const EXTERNAL = 'external';
+
+/** What an `external:` citation cites, its marker dropped; undefined for any other span. */
+export const externalOf = (span) => (span.startsWith(`${EXTERNAL}:`) ? span.slice(EXTERNAL.length + 1) : undefined);
+
+/** `--repo` aliases a citation may not use, since they mark something else. */
+export const RESERVED_ALIASES = [EXTERNAL];
+
 /** Split `alias:path::symbol:12-15#L3` into parts; undefined when it is not path-shaped text. */
 export function parseSpan(span, aliases) {
   let rest = span;
@@ -52,7 +61,7 @@ function locate(repos, parsed) {
 }
 
 /**
- * A link base (`--link`) points the primary repo's links at one forge commit: a file absent there is `local`, a file
+ * A link base (`--link`, or `--link <alias>=…` for another repo) points that repo's links at one forge commit: a file absent there is `local`, a file
  * whose working tree differs from it is a link with `differs`.
  * @typedef {{ remote: {kind:string, host:string, project:string}, ref: string }} LinkBase
  * @returns {{kind:'code'} | {kind:'file', href:string, cite?: string, warnings:string[], differs?: boolean, title?: string,
@@ -62,7 +71,7 @@ function locate(repos, parsed) {
  *   checkout (beside a forge link, or the only link a new or local-only file has); `title` the absolute path and lines
  *   when the link itself is a local file.
  */
-export function classifySpan(span, { repos, addedPaths, link: base }) {
+export function classifySpan(span, { repos, addedPaths, link: base, links }) {
   const parsed = parseSpan(span, repos.filter((r) => !r.primary).map((r) => r.alias));
   if (!parsed) return { kind: 'code' };
   const found = locate(repos, parsed);
@@ -78,7 +87,8 @@ export function classifySpan(span, { repos, addedPaths, link: base }) {
     // With no --repo there is nothing to look in, so a path is shown as one but not reported.
     return { kind: 'missing', warnings: repos.length ? [`path not found in any --repo and not added in Changes: ${span}`] : [] };
   }
-  if (base && found.repo.primary) return linkAtBase(found, parsed, span, base);
+  const at = found.repo.primary ? base : links?.get(found.repo.alias);
+  if (at) return linkAtBase(found, parsed, span, at);
   return { kind: 'file', ...link(found, parsed, span) };
 }
 

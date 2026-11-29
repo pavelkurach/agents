@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { renderPlan } from '../lib/plan.mjs';
-import { openRepo } from '../lib/repos.mjs';
+import { linkBasesOf, openRepo, parseRepoArgs } from '../lib/repos.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' });
 
@@ -59,3 +59,9 @@ export const textOf = (html) =>
     .replace(/<style[\s\S]*?<\/style>/g, '')
     .replace(/<[^>]+>/g, '')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+/** Render as the CLI wires its `--repo` and `--link` arguments (`<path>`, `<alias>=<path>`; `<url>@<sha>`, `<alias>=<url>@<sha>`). */
+export const renderWith = (planText, { repo = [], link = [], evidence } = {}) => {
+  const repos = parseRepoArgs(repo).map(openRepo);
+  return renderPlan({ planText, planName: 'plan.md', repos, ...linkBasesOf(repos, link), evidence });
+};

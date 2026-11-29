@@ -56,3 +56,34 @@ function fieldsOf(after) {
   const what = sep ? claim.slice(sep.index + sep[0].length) : claim;
   return { markers, citation: citation.trim(), what: what.trim(), backs: backs?.trim() };
 }
+
+const OPENERS = { '(': ')', '[': ']' };
+
+/**
+ * A finding cut into the clauses a reader takes in one at a time: after each `; ` (kept on the clause it ends) and
+ * before each ` — ` (which starts the next), never inside code, parentheses, brackets or double quotes.
+ */
+export function clausesOf(text) {
+  const clauses = [];
+  const closers = [];
+  let code = false;
+  let quoted = false;
+  let start = 0;
+  const cut = (end, next) => {
+    clauses.push(text.slice(start, end).trim());
+    start = next;
+  };
+  [...text].forEach((c, i) => {
+    if (c === '`') code = !code;
+    if (code) return;
+    if (c === '"') quoted = !quoted;
+    if (quoted) return;
+    if (OPENERS[c]) closers.push(OPENERS[c]);
+    else if (c === closers.at(-1)) closers.pop();
+    if (closers.length) return;
+    if (c === ';' && text[i + 1] === ' ') cut(i + 1, i + 2);
+    else if (c === ' ' && text.startsWith(' — ', i) && i > start) cut(i, i + 1);
+  });
+  cut(text.length, text.length);
+  return clauses.filter(Boolean);
+}

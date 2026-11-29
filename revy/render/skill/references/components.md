@@ -56,8 +56,11 @@ with its code pill kept.
 
 **Evidence** (`--evidence <log.md>`). The lines under the log's `Evidence` heading, `E<n> via:<marker>
 <citation> — <what it showed>` (optionally ending `| backs: <statement>`), are the ledger. An id `E3` in the
-document becomes a chip: hover shows the citation and what it showed, click opens the folded **Evidence**
-appendix after the last section at that entry, citation linked. Without `--evidence` ids stay plain text; an id
+document becomes a chip: hover shows its entry as a card — id and markers as badges, the citation on a line of its
+own (linked when it is a path in a `--repo` or a web address), what it showed a clause per line (broken after `; `
+and before ` — `, not inside code, parentheses, brackets or quotes) — at most 44ch wide and cut at a height behind
+a **more** toggle that opens it in place; click opens the folded **Evidence** appendix after the last section at
+that entry, laid out the same, uncut. Without `--evidence` ids stay plain text; an id
 with no entry warns. A log without an `Evidence` heading fails the render.
 
 **Code links.** A backticked path links to the repository host at the `--repo`'s pushed commit; `path:L245`,
@@ -68,6 +71,15 @@ GitLab `#L245-260`, Bitbucket `#lines-245:260`). A module path `rules::for_langu
 the sha is `local only` (marked, the marker opening the evidence entry citing it when there is one), and a file
 whose working tree differs from the sha — or a symbol defined only in the working tree — is linked and marked
 `local differs`. Without `--repo`, `--link` links path-shaped spans unverified.
+
+**Other repos.** An aliased repo is cited by its alias: `--repo mio=~/.cargo/registry/src/<index>/mio-1.2.5` as
+`mio:src/sys/unix/mod.rs:L28`, `--repo std=<toolchain>/lib/rustlib/src/rust/library` as
+`std:std/src/sys/io/error/unix.rs::decode_error_kind` (`std::thread::sleep` stays code). A repo without a forge
+remote links its local file, with no warning. `--link <alias>=<web-url>@<sha>` (repeatable) points that repo's links
+at its own commit — `--repo base=<base worktree> --link base=<url>@<base sha>` links `base:` paths at the base while
+unprefixed paths keep the unaliased `--link`. A source outside every repo, cited for reference only, is
+`external:<path>` (`external:~/.cargo/registry/…/poll.rs:L438`): plain code without its marker, never a link or a
+path warning, in the document and as a ledger citation. `external` is not a `--repo` alias.
 
 **Local files.** Every path that resolves in a `--repo` — a span, `path:L…`, `path::symbol`, a tree entry, a snippet
 or diff location — also gets a folder icon after its forge link (`open local file`), a `file://` link to the same
@@ -106,6 +118,14 @@ the right, each with its own numbers; a changed run paired row by row with hatch
 hunk headers across both) is the default where the figure is at least 900 px wide, unified below that, and the
 reader's choice is remembered for every diff. Notes and chunks work in both views (`-L` on the left, `L` on the
 right). Without the script the page shows unified.
+
+**Code zoom.** With the page script every code block, snippet and diff has −, the level, + and Fit above it (a
+diff's view toggle beside them). Fit shrinks the text until the longest line fits, down to 10 px, then the block
+scrolls; zoom reaches 200 %. A side-by-side diff opens at Fit (at 100 % when it already fits), every other block at
+100 %, unless the reader picks a page-wide choice with the toggle beside the theme toggle (Fit all code, or all at
+100 %), remembered in this browser; zooming one block by hand holds for that block. Notes, chunks, line links and
+the paired scrolling of a diff's sides work at every level. Each code box is a keyboard-reachable region named by
+its caption, location or language. Without the script there are no tools and the text is at 100 %.
 
 **Comma runs.** Three or more comma-joined items that are each a path or code span, optionally with a parenthetical
 (`` `src/a.rs` (`parse`), `src/b.rs` (usage), `src/c.rs` ``), are shown one per line under the text before them, every

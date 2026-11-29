@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseEvidence } from '../lib/evidence.mjs';
 import { parseLinkBase } from '../lib/remote.mjs';
-import { commit, edit, headSha, pushed, render, tempRepo } from './helpers.mjs';
+import path from 'node:path';
+import { commit, edit, headSha, pushed, render, renderWith, tempRepo } from './helpers.mjs';
 
 const RS = 'pub struct Format {}\n\npub fn check() {}\n';
 const github = (sha) => parseLinkBase(`https://github.com/other/x@${sha}`);
@@ -158,4 +159,43 @@ test('a repo whose origin is an scp-style address on an unknown host warns', asy
   const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'git@git.example.org:acme/w.git' });
   const { warnings } = await render('see `src/a.rs`\n', { roots: [root] });
   assert.deepEqual(warnings, ['unrecognised git host in "git@git.example.org:acme/w.git", using file:// link — plan.md:1']);
+});
+
+test('an aliased --link points that alias at its own sha while unaliased paths keep the default', async () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'git@github.com:acme/w.git' });
+  const base = headSha(root);
+  const head = commit(root, { 'src/a.rs': `${RS}\npub fn more() {}\n` });
+  const { html } = await renderWith('# T\n\nSee `src/a.rs` and `base:src/a.rs`.\n', {
+    repo: [root, `base=${root}`], link: [`https://github.com/acme/w@${head}`, `base=https://github.com/acme/w@${base}`],
+  });
+  assert.deepEqual([html.includes(`href="https://github.com/acme/w/blob/${head}/src/a.rs"`), html.includes(`href="https://github.com/acme/w/blob/${base}/src/a.rs"`)], [true, true]);
+});
+
+test('an aliased --link naming no --repo alias is refused', () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS } });
+  assert.throws(() => renderWith('# T\n', { repo: [root], link: [`base=https://github.com/acme/w@${headSha(root)}`] }), {
+    message: `--link base=https://github.com/acme/w@${headSha(root)} names no --repo alias; aliases: ${path.basename(root)}`,
+  });
+});
+
+test('two --link for one alias are refused', () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS } });
+  const sha = headSha(root);
+  assert.throws(() => renderWith('# T\n', { repo: [root, `base=${root}`], link: [`base=https://github.com/acme/w@${sha}`, `base=https://github.com/acme/w@${sha}`] }), {
+    message: '--link given twice for --repo base',
+  });
+});
+
+test('an aliased --link whose sha its repo lacks is refused', () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS } });
+  assert.throws(() => renderWith('# T\n', { repo: [root, `base=${root}`], link: ['base=https://github.com/acme/w@0123456789abcdef0123456789abcdef01234567'] }), {
+    message: `--link sha 0123456789abcdef0123456789abcdef01234567 is not a commit in --repo ${root}; fetch it or pick a sha the repo has`,
+  });
+});
+
+test('a malformed aliased --link names the whole argument', () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS } });
+  assert.throws(() => renderWith('# T\n', { repo: [root, `base=${root}`], link: ['base=github.com/acme/w'] }), {
+    message: '--link base=github.com/acme/w: expected <web-url>@<sha>, e.g. https://github.com/org/repo@1a2b3c4',
+  });
 });

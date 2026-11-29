@@ -34,10 +34,30 @@ test('a problem outside any figure prints its section and what only', () => {
   assert.deepEqual(lines, ['✗ Wide · page scrolls sideways [views: 1440 light]']);
 });
 
-test('a clean check reports the smallest SVG text and exits 0', () => {
-  const report = reportLines({ lines: [], smallest: 13.5, sheet: '/out/plan.sheet.png', full: null });
+test('a clean check reports the smallest SVG and code text against their floors and exits 0', () => {
+  const report = reportLines({ lines: [], smallest: 13.5, smallestCode: 10, sheet: '/out/plan.sheet.png', full: null });
 
-  assert.deepEqual(report, { lines: ['✓ no problems · smallest SVG text 13.5px', 'sheet: /out/plan.sheet.png'], code: 0 });
+  assert.deepEqual(report, { lines: ['✓ no problems · smallest SVG text 13.5px (floor 12px) · smallest code text 10px (floor 10px, Fit shrinks code to it)', 'sheet: /out/plan.sheet.png'], code: 0 });
+});
+
+test('a clean check of a page without SVG or code text says so', () => {
+  const report = reportLines({ lines: [], smallest: null, smallestCode: null, sheet: '/s.png', full: null });
+
+  assert.deepEqual(report.lines[0], '✓ no problems · no SVG text · no code text');
+});
+
+test('code text under the 10px floor is reported', inChrome, async () => {
+  const lines = await linesOf('small-code.html');
+
+  assert.deepEqual(lines, [
+    '✗ Code · code text "let fitted = shrunk_by_fit();" renders at 9px, under the 10px floor for code [views: 1440 light, 1440 dark, 1024 light, 1024 dark, 390 light, 390 dark]',
+  ]);
+});
+
+test('code text at the 10px floor passes', inChrome, async () => {
+  const lines = await linesOf('floor-code.html');
+
+  assert.deepEqual(lines, []);
 });
 
 test('a check with problems lists them, the sheet and the full dir, and exits 1', () => {
@@ -183,7 +203,7 @@ test('the CLI passes a clean page with exit 0', inChrome, () => {
     env: { ...process.env, CHROME_PATH: chrome },
   });
 
-  assert.deepEqual({ code: run.status, first: run.stdout.split('\n')[0] }, { code: 0, first: '✓ no problems · smallest SVG text 16px' });
+  assert.deepEqual({ code: run.status, first: run.stdout.split('\n')[0] }, { code: 0, first: '✓ no problems · smallest SVG text 16px (floor 12px) · no code text' });
 });
 
 test('a 2000px wide block is reported as sideways scrolling', inChrome, async () => {

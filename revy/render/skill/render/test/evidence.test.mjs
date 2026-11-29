@@ -71,7 +71,7 @@ test('the evidence appendix follows the last section, folded', async () => {
 
 test('each appendix entry is a link target showing its markers', async () => {
   const { html } = await render('# T\n', { evidence: ledger() });
-  assert.ok(html.includes('<li id="ev-E2"><span class="ev-id">E2</span><span class="ev-via">read + grep</span><span class="ev-what">52 call sites</span><span class="ev-backs"><span class="ev-label">backs</span> the shape decision</span></li>'));
+  assert.ok(html.includes('<li id="ev-E2"><span class="ev-id">E2</span><span class="ev-via"><span class="ev-badge">via:read</span><span class="ev-badge">via:grep</span></span><span class="ev-what"><span class="ev-clause">52 call sites</span></span><span class="ev-backs"><span class="ev-label">backs</span> the shape decision</span></li>'));
 });
 
 test('an appendix citation links its path into the repo', async () => {

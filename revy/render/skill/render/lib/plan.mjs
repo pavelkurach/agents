@@ -8,7 +8,8 @@ import { FONT_CSS } from './fonts.mjs';
 import { orderSections, parseLook } from './look.mjs';
 import { createMarkdown, fenceLang, FILE_ICON, fileLink, localOnly, localPath, plainText, jsonText } from './markdown.mjs';
 import { prepareHighlighter } from './highlight.mjs';
-import { addedLocal, addedPathsOf, classifySpan, pathOfSpan, resolveSpan } from './paths.mjs';
+import { clausesOf } from './evidence.mjs';
+import { addedLocal, addedPathsOf, classifySpan, externalOf, pathOfSpan, resolveSpan } from './paths.mjs';
 import { commentLabels, digestOf, foldTails, glossaries, labelParagraphs, snippetNotes, shortColumns } from './blocks.mjs';
 import { glossaryTerms, markTokens, termIn, termPattern } from './marks.mjs';
 import { aliasHeadingIds, anchorFigures, definedIds, definedPattern } from './refs.mjs';
@@ -143,13 +144,13 @@ function navLabel({ title, tokens }) {
 /**
  * @param {{ planText: string, planName: string, locate?: (line: number) => string, lookJson?: object, repos: object[],
  *   link?: import('./paths.mjs').LinkBase, evidence?: { name: string, entries: Map<string, import('./evidence.mjs').EvidenceEntry> } }} input
- *   `locate` turns a line of `planText` into the place a warning cites (default `<planName>:<line>`); `link` is `--link`;
+ *   `locate` turns a line of `planText` into the place a warning cites (default `<planName>:<line>`); `link` is the primary repo's `--link`, `links` the aliased ones by alias;
  *   `evidence` is the parsed `--evidence` ledger and its file name.
  * @returns {Promise<{ html: string, warnings: string[], errors: string[], issues: number }>} `errors`: the warnings about
  *   blocks that could not be drawn and are shown as source; `issues`: how many problems `warnings` reports (its ledger
  *   header line is not one).
  */
-export async function renderPlan({ planText, planName, locate = (n) => `${planName}:${n}`, lookJson, repos, link, evidence }) {
+export async function renderPlan({ planText, planName, locate = (n) => `${planName}:${n}`, lookJson, repos, link, links = new Map(), evidence }) {
   const look = parseLook(lookJson ?? {});
   const warnings = [];
   const seen = new Set();
@@ -186,7 +187,7 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
     [...tokens, ...footnotes].filter((t) => t.type === 'fence').map((t) => t.meta?.diff?.lang ?? fenceLang(t.info)),
   );
   const cited = citedSpans(evidence?.entries);
-  const ctx = { unrenderable, repos, link, citations: [...cited.keys()], evidenceFor: (rel) => cited.get(rel), addedPaths: addedPathsOf(planText), warn, fact, highlighter, componentIo: (line) => componentIo(md, ctx, line) };
+  const ctx = { unrenderable, repos, link, links, citations: [...cited.keys()], evidenceFor: (rel) => cited.get(rel), addedPaths: addedPathsOf(planText), warn, fact, highlighter, componentIo: (line) => componentIo(md, ctx, line) };
   const env = { ctx };
   const terms = glossaryTerms(tokens);
   const ids = definedIds(tokens);
@@ -376,9 +377,14 @@ function nodeTarget(ctx, entries, cited) {
 // A run or a probe names the files it made or read at run time, which no repository holds.
 const RUNTIME_MARKERS = new Set(['runtime', 'probe']);
 
-// A bare citation that is one place (`a.md::Tier table:L18-L22`) is one span, its label's spaces included.
+// A bare citation that is one place (`a.md::Tier table:L18-L22`) is one span, its label's spaces included; one that
+// is a web address is its link.
 const PLACE = /^[\w.-]+(?:\/[\w.-]+)*\.\w+(?:::[^`—]*?)?(?::L\d+(?:-L?\d+)?)?$/;
-const asSpan = (citation) => (PLACE.test(citation) ? `\`${citation}\`` : citation);
+const WEB = /^https?:\/\/\S+$/;
+const asSpan = (citation) => {
+  if (WEB.test(citation)) return `<${citation}>`;
+  return PLACE.test(citation) || (externalOf(citation) && !/\s/.test(citation)) ? `\`${citation}\`` : citation;
+};
 
 /**
  * The evidence ledger as a folded appendix after the last section, one entry per id, each its own link target.
@@ -391,9 +397,9 @@ function evidenceHtml(evidence, inline) {
     const runtime = e.markers.some((m) => RUNTIME_MARKERS.has(m));
     const text = (s) => inline(s, e.line, runtime);
     return `<li id="ev-${e.id}"><span class="ev-id">${e.id}</span>`
-      + `${e.markers.length ? `<span class="ev-via">${e.markers.map(escapeHtml).join(' + ')}</span>` : ''}`
+      + `${e.markers.length ? `<span class="ev-via">${e.markers.map((m) => `<span class="ev-badge">via:${escapeHtml(m)}</span>`).join('')}</span>` : ''}`
       + `${e.citation ? `<span class="ev-cite">${text(asSpan(e.citation))}</span>` : ''}`
-      + `<span class="ev-what">${text(e.what)}</span>`
+      + `<span class="ev-what">${clausesOf(e.what).map((c) => `<span class="ev-clause">${text(c)}</span>`).join('')}</span>`
       + `${e.backs ? `<span class="ev-backs"><span class="ev-label">backs</span> ${text(e.backs)}</span>` : ''}</li>`;
   });
   const n = items.length;

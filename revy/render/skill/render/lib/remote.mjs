@@ -45,16 +45,17 @@ export function blobUrl(remote, ref, filePath, lines) {
 export class LinkBaseError extends Error {}
 
 /**
- * `--link <web-url>@<sha>`: the forge project and commit every code link of the primary repo points at.
+ * A `--link` value, `<web-url>@<sha>`: the forge project and commit a repo's code links point at; `label` is the
+ * argument as given, for messages.
  * @returns {{ remote: {kind:'github'|'gitlab'|'bitbucket', host:string, project:string}, ref: string }}
  */
-export function parseLinkBase(arg) {
+export function parseLinkBase(arg, label = arg) {
   const at = arg.lastIndexOf('@');
   const [url, ref] = at > 0 ? [arg.slice(0, at), arg.slice(at + 1)] : [arg, ''];
   if (!/^[\w./-]+$/.test(ref) || !/^https?:\/\//.test(url)) {
-    throw new LinkBaseError(`--link ${arg}: expected <web-url>@<sha>, e.g. https://github.com/org/repo@1a2b3c4`);
+    throw new LinkBaseError(`--link ${label}: expected <web-url>@<sha>, e.g. https://github.com/org/repo@1a2b3c4`);
   }
   const remote = parseRemote(url);
-  if (!remote) throw new LinkBaseError(`--link ${arg}: not a GitHub, GitLab or Bitbucket project URL`);
+  if (!remote) throw new LinkBaseError(`--link ${label}: not a GitHub, GitLab or Bitbucket project URL`);
   return { remote, ref };
 }

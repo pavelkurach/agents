@@ -121,7 +121,7 @@ const ZZ_FENCE = '# T\n\n```zzlang\nhello <b>\n```\n';
 
 test('unknown fence language renders plain', async () => {
   const { html } = await render(ZZ_FENCE);
-  assert.ok(html.includes('<pre class="plain"><code>hello &lt;b&gt;\n</code></pre>'));
+  assert.ok(html.includes('<pre class="plain" tabindex="0" role="region" aria-label="zzlang code"><code>hello &lt;b&gt;\n</code></pre>'));
 });
 
 test('unknown fence language warns', async () => {

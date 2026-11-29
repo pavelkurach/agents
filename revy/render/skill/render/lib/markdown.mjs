@@ -12,7 +12,7 @@ import { markChildren } from './marks.mjs';
 import { markerOf, nearMarkerOf, statusOf } from './markers.mjs';
 import { diffRowId } from './blocks.mjs';
 import { splitPairs } from './diff.mjs';
-import { classifySpan, locationOf, pathOfSpan, resolveSpan } from './paths.mjs';
+import { classifySpan, externalOf, locationOf, pathOfSpan, resolveSpan } from './paths.mjs';
 import { prFilesUrl } from './refs.mjs';
 
 /**
@@ -203,6 +203,8 @@ function renderCodeInline(tokens, idx, _opts, env) {
   const tok = tokens[idx];
   const text = breakable(tok.content);
   if (tok.meta?.inLink || env.inLink) return `<code class="code">${text}</code>`;
+  const external = externalOf(tok.content);
+  if (external !== undefined) return `<code class="code">${breakable(external)}</code>`;
   const result = resolveSpan(tok.content, env.ctx);
   const where = lineOf(tok) ?? env.line;
   switch (result.kind) {
@@ -296,7 +298,7 @@ function renderFence(tokens, idx, _opts, env) {
     code = `<pre class="plain"><code>${body}</code></pre>`;
   }
   if (snippet) return snippetFigure(tok, snippet, label, code, env, where);
-  const block = `<div class="scroll wide codeblock">${label}${code}</div>`;
+  const block = `<div class="scroll wide codeblock">${label}${namedPre(code, caption || `${lang || 'plain'} code`)}</div>`;
   return caption ? `<figure class="figure codefig wide">${cap}${block}</figure>\n` : `${block}\n`;
 }
 
@@ -309,8 +311,8 @@ function snippetFigure(tok, { id, start, end, chunks }, label, code, env, where)
   const [, open, body, close] = /^([^]*?<code>)([^]*?)(<\/code>[^]*)$/.exec(code);
   const lines = body.replace(/\n<span class="line"><\/span>$/, '').split('\n')
     .map((line, k) => line.replace('<span class="line">', `<span class="line" id="${id}-L${start + k}" data-line="${start + k}">`));
-  const numbered = `${open}${wrapChunks(lines, chunks)}${close}`;
   const at = locationOf(tok.info);
+  const numbered = `${namedPre(open, at?.span ?? (infoOf(tok).caption || `${fenceLang(tok.info) || 'plain'} code`))}${wrapChunks(lines, chunks)}${close}`;
   // The words after a location are inline markdown, so an evidence id there becomes its chip.
   const rest = at?.rest.replace(/^(["'])(.*)\1$/, '$2');
   const caption = at ? [citation(at, env, where), rest && env.ctx.componentIo(where).inline(rest)].filter(Boolean).join(' ') : escapeHtml(infoOf(tok).caption);
@@ -371,15 +373,16 @@ function diffFigure({ id, at, diff, lang, chunks }, env, where) {
   const caption = [cite, at.rest && ctx.componentIo(where).inline(at.rest)].filter(Boolean).join(' ');
   const label = `<span class="lang">${escapeHtml(known ? lang : 'diff')}</span>`;
   const textOf = new Map(diff.rows.flatMap((r, i) => (r.kind === 'hunk' ? [] : [i])).map((i, k) => [i, texts[k]]));
-  const split = splitView(id, diff, textOf, chunks, pad, open.replace(/<code>$/, ''));
-  return `<figure class="figure codefig snippet diff wide" id="${id}"><figcaption>${caption}</figcaption><div class="scroll wide codeblock" style="--gut:${2 * width + 3}ch">${label}${open}${wrapChunks(rows, chunks)}${close}</div>`
+  const pre = open.replace(/<code>$/, '');
+  const split = splitView(id, diff, textOf, chunks, pad, (side) => namedPre(pre, `${side} of ${at.span}`));
+  return `<figure class="figure codefig snippet diff wide" id="${id}"><figcaption>${caption}</figcaption><div class="scroll wide codeblock" style="--gut:${2 * width + 3}ch">${label}${namedPre(open, `diff of ${at.span}`)}${wrapChunks(rows, chunks)}${close}</div>`
     + `<div class="codeblock diff-split" style="--gut:${width + 2}ch">${label}${split}</div></figure>\n`;
 }
 
 /**
  * The side-by-side view of a located diff: per hunk, its header across both sides, then the base lines on the left
  * and the head lines on the right, row-aligned with blank fillers, each side with its own gutter and its own chunks.
- * Its lines' ids end in `s` so the unified view's stay unique.
+ * Its lines' ids end in `s` so the unified view's stay unique; `pre(side)` opens the code box of the `base` or `head` side.
  */
 function splitView(id, diff, textOf, chunks, pad, pre) {
   const side = (pairs, key, num) => {
@@ -399,9 +402,12 @@ function splitView(id, diff, textOf, chunks, pad, pre) {
     return wrapChunks(lines, mine);
   };
   return splitPairs(diff).map(({ header, pairs }) => `<div class="split-hunk">${escapeHtml(diff.rows[header].text)}</div>`
-    + `<div class="split-pair"><div class="split-side split-base">${pre}<code>${side(pairs, 'left', 'base')}</code></pre></div>`
-    + `<div class="split-side split-head">${pre}<code>${side(pairs, 'right', 'head')}</code></pre></div></div>`).join('');
+    + `<div class="split-pair"><div class="split-side split-base">${pre('base')}<code>${side(pairs, 'left', 'base')}</code></pre></div>`
+    + `<div class="split-side split-head">${pre('head')}<code>${side(pairs, 'right', 'head')}</code></pre></div></div>`).join('');
 }
+
+/** A code box scrolls sideways, so a keyboard reaches it and a screen reader names it, even when it shows no text. */
+const namedPre = (html, label) => html.replace(/^<pre\b([^>]*?)(?: tabindex="0")?>/, `<pre$1 tabindex="0" role="region" aria-label="${escapeHtml(label)}">`);
 
 const shownPath = (span) => `${FILE_ICON}<code>${breakable(span)}</code>`;
 
