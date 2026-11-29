@@ -56,19 +56,21 @@ ln -s "$PWD/revy/plan/skill" ~/.claude/skills/revy-plan
 
 [`revy/spec-to-pr`](revy/spec-to-pr) turns one PR-sized spec, a slice of a revy-plan plan
 (`<plan.md> <slice name>`) or a spec file, into a draft pull request: a fresh subagent implements it to green and
-commits, a second runs revy-review in `fix` mode on the branch, and the draft PR carries the spec and the review's
-final summary. The coordinator only dispatches and relays; change requests on the open PR run the same loop again.
+commits, the coordinator runs revy-review in `fix` mode on the branch (a coordinator skill, so running it is
+dispatching), and the draft PR carries the spec and the review's final summary. The coordinator only dispatches and
+relays; change requests on the open PR run the same loop again. The PR body is a run of marked sections, each with
+one writer that replaces only its own, and every push first checks that the branch is at the worktree's HEAD.
 With `base <branch>` the PR stacks on that branch instead of the default one, and its body says to merge the base's
 PR first. When the base moves (new commits, or its PR merged), § Restack rebases the branch onto it, reaches green,
 force-pushes with a lease, and retargets the PR to the default branch once the base merged. Once the PR is fully
 ready, § Verify as a user runs the plan's as-a-user checks in a local sandbox and records each result, with how to
 reproduce it, in the PR body.
 
-Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, input, branch, worktree, base and base commit,
-PR URL and pushed head, verify results, each subagent's result) and the worktree the branch is built in. It returns
-the PR URL, its base and head, the open blocking findings (or `none`), the explanation of the review's unconfirmed
-suspicions (or `none`), the review report paths, and the review's `verdict:` line. Needs revy-review (and, for
-suspicions, revy-explain) installed, plus `gh`.
+Each run directory, `~/.revy-spec-to-pr/<slug>/`, holds `state.md` (step, input, branch, worktree, base and base
+commit, PR URL and pushed head, verify results, each subagent's result) and the worktree the branch is built in. It
+returns the PR URL, its base and head, the open blocking findings (or `none`), the explanation of the review's
+unconfirmed suspicions (or `none`), the review report paths, and the review's `verdict:` line. Needs revy-review
+(and, for suspicions, revy-explain) installed, plus `gh`.
 
 ```
 ln -s "$PWD/revy/spec-to-pr/skill" ~/.claude/skills/revy-spec-to-pr
@@ -156,6 +158,8 @@ every decision:
 
 The coordinator is a pure dispatcher: every other action, a mid-run subtask included, goes to a fresh subagent.
 Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer.
+Each stage's agent runs its skill on the user's behalf from its `SKILL.md`, since the Skill tool refuses
+user-invoked skills in subagents; without a subagent tool, a dispatcher runs each brief itself.
 Progress is checkpointed in `~/.revy-solve-ticket/<slug>/state.md`, so a new session resumes it. Needs revy-explain,
 revy-plan, revy-spec-to-pr and revy-review installed, plus `gh`.
 
