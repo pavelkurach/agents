@@ -31,6 +31,11 @@ committed, since verifiers and the render read it. A ledger line citing a runtim
 is `via:runtime`, and cites the artifact as a path, `scratch/probe/<file>`; revy-render resolves it beside the log
 and path-checks no `via:runtime` line.
 
+When a test cannot run locally, the explained revision's CI job log is its runtime evidence: a `via:doc` line citing
+the job URL, naming the commit the job ran, and quoting the log lines that show the result. A pass, local or CI,
+backs the path the test asserts once its output tells that path apart from every way the test can skip or pass
+vacuously — cfg gates, early returns, ignored errors; until then the path is an open item.
+
 ## Bug that does not reproduce
 
 Record the suspected reason and what would settle it (`common/evidence.md` § Runtime evidence) under Gaps, mark

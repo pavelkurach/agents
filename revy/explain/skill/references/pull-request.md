@@ -14,7 +14,7 @@ head and the base per [evidence.md](evidence.md) § Worktrees, so symbols resolv
 | Contracts | signatures, types, schemas, APIs, config, migrations whose shape changed — base → head |
 | Flows | every flow whose behaviour differs — its entry points, actors, stages, and branches per [how-it-works.md](how-it-works.md) § Enumerate, at base and at head |
 | Reach | consumers one hop out from every changed symbol, at head, and whether the PR touches each |
-| Tests | added, changed, removed — what each asserts |
+| Tests | added, changed, removed — what each asserts, each way it can skip or pass vacuously, and its result at head, run locally or read from CI per [evidence.md](evidence.md) § Runtime evidence |
 | Hunks | every hunk of the diff: what it does, why, and the flow or contract it belongs to |
 
 ## Body

@@ -101,20 +101,23 @@ Fix the explained revision first, before reading any code, per `common/evidence.
 [evidence.md](references/evidence.md), recording it in `Request`; the owner may keep editing while you work. Every
 explorer and verifier reads the worktree of the explained revision. Then gather evidence per `common/evidence.md`
 and [evidence.md](references/evidence.md) against the mode's **Enumerate** table, dispatching explorers per
-`common/evidence.md` § Exploring.
+`common/evidence.md` § Exploring. Merge the explorers' ledger lines into `log.md` § `Evidence`, then lint the
+ledger per `common/render.md` § Lint, with `log.md` as both the document and the evidence.
 
 **Done:** every row of the mode's Enumerate table and of `common/evidence.md` § Owner's depth has ledger lines
-covering it in full, or a Gaps entry saying what is missing.
+covering it in full, or a Gaps entry saying what is missing; the ledger lint ran right after the merge, and every
+warning it printed on a citation inside a repository root is fixed.
 
 ### 3. Draft
 
 Write `explanation.md` per `common/writing.md` and [writing.md](references/writing.md), with the mode's **Body** as
-its body.
+its body. Then list every term a newcomer would look up — acronyms, platforms, tools, general concepts, code
+identifiers — and check each against the Glossary or an inline definition at first use (`common/writing.md`
+§ Text).
 
 **Done:** every section of [writing.md](references/writing.md) § explanation.md is present (Separately and FAQ only
-with entries), or one line says why it is empty; every term a cold reader would look up is in the Glossary or
-defined inline at first use (`common/writing.md` § Text); every statement about existing code or behaviour, and
-every diagram edge, cites an evidence id.
+with entries), or one line says why it is empty; every listed term is in the Glossary or defined inline at first
+use; every statement about existing code or behaviour, and every diagram edge, cites an evidence id.
 
 ### 4. Verify
 
@@ -131,14 +134,16 @@ Dispatch a fresh verifier with the paths of `explanation.md`, `log.md`, `common/
 - writes the exact counts of each section it checked to `log.md` § `Claims`, per
   [writing.md](references/writing.md) § Trust, and returns them.
 
-Fix every must-fix and each polish item confined to one passage, then dispatch a fresh verifier on the changed
-sections. Rounds continue while a round returns a must-fix, up to round three. Only after round three do you
-self-check instead: fix each remaining must-fix and check it yourself, and show the user any that needs their
-decision. `Status` records each round's must-fix count.
+Fix every must-fix and each polish item confined to one passage. Treat a verifier's suggested replacement as a
+lead: prove it against the explained revision with a new ledger line before the text changes, and put a fix still
+unproven under Gaps. Then dispatch a fresh verifier on the changed sections. Rounds continue while a round
+returns a must-fix, up to round three. Only after round three do you self-check instead: fix each remaining
+must-fix and check it yourself, and show the user any that needs their decision. `Status` records each round's
+must-fix count.
 
 **Done:** `Status` shows a round with 0 must-fix, or round three followed by each remaining must-fix fixed and
-self-checked or shown to the user; every `unsettled` claim sits under Gaps; the trust line equals the sums of
-`log.md` § `Claims`.
+self-checked or shown to the user; each fix cites the ledger line proving it, or sits under Gaps; every
+`unsettled` claim sits under Gaps; the trust line equals the sums of `log.md` § `Claims`.
 
 ### 5. Render
 

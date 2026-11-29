@@ -153,7 +153,8 @@ A paragraph, line, or bullet starting with exactly one of:
 ### Code references
 
 - A backticked path, relative to the repository root: `src/auth/session.rs`.
-- Lines: `path:L245-L260`; a symbol: `path::symbol` — `src/auth/session.rs::Session::refresh`.
+- Lines: `path:L245-L260`; a symbol: `path::symbol` — `src/auth/session.rs::Session::refresh`; a symbol at its
+  lines: `path::symbol:L245-L260`, the lines joined by `:`.
 - With several repositories, the alias first: `web:src/login.tsx::LoginForm`.
 - A snippet fence carries its language, location — lines of the studied revision — and evidence id:
   ```` ```rust src/rules.rs:240-260 E7 ````. Its notes follow the closing fence directly, each starting with its

@@ -115,7 +115,7 @@ Each evidence item names how it is known:
 |---|---|
 | `via:lsp` | resolved edge — definition, references, call hierarchy |
 | `via:runtime` | executed here, command and output recorded |
-| `via:doc` | a cited spec or vendor document |
+| `via:doc` | a spec or vendor document read in this run; one recalled, not read, is `via:inference` |
 | `via:tool(name)` | another code-intelligence tool — `via:tool(ast-grep)` |
 | `via:read` · `via:grep` | found textually, edge unproven — dynamic dispatch, registries, callbacks hide here |
 | `via:inference` | believed, not shown; carries no weight, and the claim it backs is an open item |
@@ -139,7 +139,8 @@ forms of [writing.md](writing.md) § Markup contract. Also:
 Each item under `log.md` § `Evidence` is one line, `E<n> via:<marker> <citation> — <what it showed>`, the ` — `
 separating the citation from what it showed. The renderer's ledger is exactly the lines of this form under that
 heading. A runtime item gives the command and its output. A code citation records its lines in the studied
-revision, as `path:L<a>-L<b>`; runtime and absence items cite no lines. An item may end `| backs: <statement>`,
+revision, as `path:L<a>-L<b>`, or `path::symbol:L<a>-L<b>` to name its symbol too ([writing.md](writing.md)
+§ Code references); runtime and absence items cite no lines. An item may end `| backs: <statement>`,
 naming the statement it backs. The document cites items by id.
 
 Per repository, the log also records the **link base**, so the page can link code:
