@@ -59,17 +59,17 @@ slug, the directory, and the branch and worktree `state.md` records, if any. Its
 
 Dispatch a fresh reviewer, strong model, given only the worktree path, the directory and the target. From the
 worktree it runs revy-review with that target and `fix`; the target is none — the branch against its merge-base
-with the default branch — except in § Changes; revy-review owns the loop. It writes revy-review's final summary
-verbatim to `<directory>/review-summary.md` and returns that path, every round's `report.md` path, the render path
-of the unconfirmed suspicions' explanation or `none`, and the blocking findings still open when the loop stopped
-at its round cap, or `none`; and the summary's `verdict:` line (`ready`, `ready after minor fixes`, or
-`not ready`) with the items that decide it.
+with the default branch — except in § Changes; revy-review owns the loop and writes its `summary.md` in round 1's
+review directory. The reviewer returns, read from that file: its path; every round's `report.md` path; the render
+path of the unconfirmed suspicions' explanation (its `## Open` `suspicion:` lines), or `none`; the open blocking
+items (its `## Open` lines marked blocking), or `none`; and its first line, `verdict: ready`, `verdict: ready after minor
+fixes`, or `verdict: not ready`.
 
 **Done:** the reviewer returned all five.
 
 ## 3. Open the PR
 
-Dispatch a fresh PR opener, fast model, with the worktree path, the spec input, `review-summary.md`'s path and the
+Dispatch a fresh PR opener, fast model, with the worktree path, the spec input, `summary.md`'s path and the
 open blocking findings. It runs `git push -u origin <slug>`, confirms the branch with `git ls-remote origin <slug>`, and `gh pr create --draft --base <default branch>
 --head <slug>`, titled by one imperative sentence in the form of the commit subject; the body is the open
 blocking findings first, when any, then the spec, then the summary verbatim. Before `gh pr create` it compares

@@ -13,11 +13,11 @@ explain the snapshot and say so under Gaps.
 
 Finding order and severity come from the report as given, whatever its heading depth. A finding whose report id
 is short (`F1`) keeps it; any other id shape (a slug) becomes `F<n>` in report order, with the report's id quoted
-once in its § Per finding entry. A report that gives severity only by section (`## Blocking`) gives each finding its section's name as its
+once in its Per finding entry. A report that gives severity only by section (`## Blocking`) gives each finding its section's name as its
 severity.
 
 A request for a report's unconfirmed suspicions (revy-review's `## Suspicions (unconfirmed)` sections) explains
-each suspicion as a finding: its id is `S<k>` in report order, its claim the `###` heading, its check the
+each suspicion as a finding: its id is the report's `U<k>`, else `U<k>` in report order, its claim the `###` heading, its check the
 suggested fix.
 
 ## Enumerate
