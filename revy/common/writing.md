@@ -8,9 +8,10 @@ renderer implements. Each skill's own writing file gives its sections and what i
 ### Shape
 
 - **Picture first.** Shape carries the meaning: a diagram for anything with steps, branches, layers, states, or
-  structure; a table for three or more items sharing fields; a list for three or more items — files, symbols,
-  flags, cases, steps — one item per line. revy-render's lint flags three code spans joined by commas in a
-  sentence; inside a table cell or a glossary line, separate them with middle dots: `a` · `b` · `c`. A flow of
+  structure; a table for three or more items sharing fields; every enumeration a list — files, symbols, flags,
+  cases, steps — one item per line, even of two. Two things joined by "and" inside a sentence are prose; a comma
+  run or a `files:` field is an enumeration. Inside a table cell or a glossary line, separate items with middle
+  dots: `a` · `b` · `c`. A flow of
   three or more hops, any branch, a lifecycle, or a layering is a Mermaid diagram, failure edges included; a one-
   or two-step behaviour is a sentence. Prose only for a reason or a trade-off. Any visual, colour, or interaction
   that helps understanding is worth using.

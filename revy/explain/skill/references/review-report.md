@@ -11,8 +11,9 @@ one the invoker names, else the one the report names — a commit, a branch, or 
 `common/evidence.md` § Worktrees, a PR head per [evidence.md](evidence.md) § Worktrees. When neither names one,
 explain the snapshot and say so under Gaps.
 
-Finding ids, order, and severity come from the report as given, whatever its heading depth or id shape (`F1`, a
-slug). A report that gives severity only by section (`## Blocking`) gives each finding its section's name as its
+Finding order and severity come from the report as given, whatever its heading depth. A finding whose report id
+is short (`F1`) keeps it; any other id shape (a slug) becomes `F<n>` in report order, with the report's id quoted
+once in its § Per finding entry. A report that gives severity only by section (`## Blocking`) gives each finding its section's name as its
 severity.
 
 A request for a report's unconfirmed suspicions (revy-review's `## Suspicions (unconfirmed)` sections) explains
@@ -37,9 +38,8 @@ suggested fix.
    then a table: finding, its severity or label verbatim (`blocking`, `issue (non-blocking)`, …), site, what
    breaks in one clause; blocking rows first, then the rest in report order. The Map marks where each finding
    sits.
-2. **Per finding**, in report order, each under a heading `### <finding id> — <title>`. An id shaped like `F1`
-   (up to three capitals, then digits) makes the heading answer to `#f1` too, and every bare `F1` in text links to
-   it with a preview, so cite it bare or as `[F1](#f1)`; a slug id is linked to its heading's anchor. Each holds:
+2. **Per finding**, in report order, each under a heading `### <finding id> — <title>`. The heading answers to
+   `#f1` too, and every bare `F1` in text links to it with a preview, so cite it bare or as `[F1](#f1)`. Each holds:
    - the finding, quoted;
    - the flow as a diagram, the failing edge marked `failure` and the site `focus`;
    - the code at the site, as a code block;
