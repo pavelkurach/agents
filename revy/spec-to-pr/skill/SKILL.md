@@ -17,7 +17,7 @@ A subagent runs a skill through the Skill tool; when the tool does not list it, 
 `~/.claude/skills/<name>/SKILL.md` and follows it.
 
 **Relay**: a subagent cannot reach the user. A question it returns — or a questions page per
-`common/writing.md` § Questions, as its path plus the one-line list — goes to your invoker: the user, or your
+`common/writing.md` § Questions, as its path plus the one-line list — goes to your invoker, naming the spec, the slice, and the step it came from: the user, or your
 caller when you run as a subagent, by ending your turn with it. The answer goes back to that same subagent
 through SendMessage, so its context is kept.
 
