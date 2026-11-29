@@ -195,10 +195,11 @@ When the invoker says the PR is fully ready — implemented, reviewed, opened, e
    way from what the repo offers: seed data, fixtures, a local stack. It runs each check on the base commit, in a
    worktree of its own, and on the head, twice on each, resetting the sandbox before every run, and records per
    check its evidence, how to reproduce it, and one result:
-   - `pass`: it failed on the base and passed on the head, both runs each, so the change is what made it pass;
+   - `pass`: for behaviour the change adds or alters, it failed on the base and passed on the head, both runs
+     each, so the change is what made it pass; for behaviour the change must keep, it passed on both, both runs;
    - `fail`: it failed on the head, both runs;
-   - `inconclusive`: any other outcome — it passed on the base, two runs disagreed, or a build, setup or piece of
-     evidence was missing — naming which.
+   - `inconclusive`: any other outcome — added behaviour that already passed on the base, two runs that
+     disagreed, a missing build, setup or piece of evidence — naming which.
 
    It lists each check it cannot reach locally (it needs staging, real credentials, a device) with the setup it
    proposes. It writes the results and the head they ran on as the PR body's `verified` section (step 3), pushes
