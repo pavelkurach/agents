@@ -15,7 +15,7 @@ use support::{
 
 const RENDERED: &str = "# Review: feature
 
-### F1. total drops the last item
+### F1 — total drops the last item
 - post: yes
 - severity: blocking
 - where: src/calc.rs:2
@@ -26,7 +26,7 @@ Cause: total slices off the last element before summing; no sibling sites.
 
 Fix: Sum every item: items.iter().sum().
 
-### F2. first panics on an empty list
+### F2 — first panics on an empty list
 - post: yes
 - severity: question
 - where: src/util.py:2, src/calc.rs:1
@@ -847,7 +847,7 @@ fn sync_renders_an_unresolved_suspicion_after_the_findings() {
         read(fx.dir.path(), "report.md"),
         RENDERED.replace(
             "## Review depth\n",
-            "## Suspicions (unconfirmed)\n\n### first() may be called with an empty list\n- where: src/util.py:2\n- evidence: only in-repo caller passes two items\n- open question: does any caller outside the diff pass an empty list\n- check: call first([]) from the billing job\n\n## Review depth\n"
+            "## Suspicions (unconfirmed)\n\n### U1 — first() may be called with an empty list\n- where: src/util.py:2\n- evidence: only in-repo caller passes two items\n- open question: does any caller outside the diff pass an empty list\n- check: call first([]) from the billing job\n\n## Review depth\n"
         )
     );
 }
@@ -873,7 +873,7 @@ fn sync_renders_an_unresolved_suspicion_an_investigator_raised() {
         read(fx.dir.path(), "report.md"),
         RENDERED.replace(
             "## Review depth\n",
-            "## Suspicions (unconfirmed)\n\n### the billing job may pass an empty list\n- where: src/util.py:2\n- evidence: the filter has no default\n- open question: can the filter return nothing\n- check: run the job against an empty day\n\n## Review depth\n"
+            "## Suspicions (unconfirmed)\n\n### U1 — the billing job may pass an empty list\n- where: src/util.py:2\n- evidence: the filter has no default\n- open question: can the filter return nothing\n- check: run the job against an empty day\n\n## Review depth\n"
         )
     );
 }

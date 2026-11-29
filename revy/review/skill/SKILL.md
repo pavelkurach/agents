@@ -178,13 +178,13 @@ revision is `head` in its round's `state.json`), each suspicion explained as a f
 it; when revy-explain is missing or fails, the final summary gives the reason (no question to the owner).
 
 Then delete every `revy/<h>/proofs-*` branch, `<h>` each round's head7: the fixer ported their tests. Keep only a
-branch holding the proof of a finding listed `proof conflicts`.
+branch holding the proof of a finding still open (listed, or not reproduced); the summary names it.
 
 Done when round 1's review directory holds the final summary, `summary.md`, which callers such as other skills
 read, and the owner has its path. Its verdict covers what is left open, from every fixer's reply lines
-`<F<k>> [<severity>] …: listed — …`, round 5's findings and the unresolved suspicions: `not ready` on any blocking
-one or any suspicion, else `ready after minor fixes` on any non-blocking one, else `ready`. Its shape, ids as
-`<round>/F<k>`, an empty section reading `- none`:
+`<F<k>> [<severity>] …: listed — …` or `not reproduced`, round 5's findings and the unresolved suspicions: `not
+ready` on any blocking one or any suspicion, else `ready after minor fixes` on any non-blocking one, else `ready`.
+Its shape, ids as `<round>/F<k>`, an empty section reading `- none`:
 
 ```
 verdict: <ready | ready after minor fixes | not ready>

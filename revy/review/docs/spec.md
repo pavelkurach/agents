@@ -146,7 +146,7 @@ review visible.
   the owner's severity, and own findings, so a retraction (`post: no`) moves the verdict. Fix mode's `summary.md`
   starts with the same line, over what the loop left open (SKILL.md 4a); other skills parse it, so the three strings
   are fixed.
-- One block per kept finding: `### F<k>. <title>`, `- post: yes | no`, `- severity: …`, `- where: site, site`, a
+- One block per kept finding: `### F<k> — <title>`, `- post: yes | no`, `- severity: …`, `- where: site, site`, a
   blank line, the body (why it breaks, then `Cause: …`, then `Fix: …`) up to the next `##`/`###` heading. A proven
   finding's body holds, between why and cause, ``Reproduced by `<test>` — `<cmd>`:``, the test's code fenced (info
   string: the test file's extension), `At head:` and its failing excerpt, then `At base:` unless `base` is `n/a`.
@@ -154,7 +154,7 @@ review visible.
   the attributes or decorators above it, through its end; when none is found, the test file's diff in that commit,
   fenced as `diff`.
 - After the findings: `## Proofs` lists the local branches that contain kept proof commits, with how to run or
-  drop them; `## Suspicions (unconfirmed)` renders each unresolved suspicion as `### <claim>` with `- where:`,
+  drop them; `## Suspicions (unconfirmed)` renders each unresolved suspicion as `### U<k> — <claim>` with `- where:`,
   `- evidence:`, `- open question:`, `- check:`; `## Specialists skipped` as `- <name>: <reason>`; `## Review
   depth` as `- <level>: <why>`. `## My findings` takes `- site [severity] — text`.
 - Read-back skips headings inside a code fence and reads only `post: yes` blocks and own findings: a bad post flag,

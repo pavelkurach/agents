@@ -35,7 +35,7 @@ pub fn render(
         let sites: Vec<String> = finding.sites.all().map(ToString::to_string).collect();
         let _ = write!(
             out,
-            "### {}. {}\n- post: yes\n- severity: {}\n- where: {}\n\n{}\n\n{}Cause: {}\n\nFix: {}\n\n",
+            "### {} — {}\n- post: yes\n- severity: {}\n- where: {}\n\n{}\n\n{}Cause: {}\n\nFix: {}\n\n",
             finding.id,
             finding.title,
             finding.severity.as_str(),
@@ -81,10 +81,11 @@ pub fn render(
     if !unresolved.is_empty() {
         out.push_str("## Suspicions (unconfirmed)\n\n");
     }
-    for item in unresolved {
+    for (k, item) in unresolved.iter().enumerate() {
         let _ = write!(
             out,
-            "### {}\n- where: {}\n- evidence: {}\n- open question: {}\n- check: {}\n\n",
+            "### U{} — {}\n- where: {}\n- evidence: {}\n- open question: {}\n- check: {}\n\n",
+            k + 1,
             item.claim.as_str().trim(),
             item.site,
             item.evidence.as_str().trim(),
@@ -266,7 +267,7 @@ pub struct Report {
 
 type Lines<'a> = Vec<(usize, &'a str)>;
 
-/// Finding blocks (`### F<k>. <title>`) and own findings; every other section is skipped.
+/// Finding blocks (`### F<k> — <title>`) and own findings; every other section is skipped.
 pub fn parse(text: &str) -> Result<Report, Vec<Diagnostic>> {
     let mut sections: Vec<(usize, &str, Lines<'_>)> = Vec::new();
     let mut fence: Option<&str> = None;
@@ -322,7 +323,7 @@ fn at(line: usize, message: impl Into<String>) -> Diagnostic {
 }
 
 fn finding_title(heading: &str) -> Option<&str> {
-    let (id, title) = heading.strip_prefix("### ")?.split_once(". ")?;
+    let (id, title) = heading.strip_prefix("### ")?.split_once(" — ")?;
     id.parse::<VerifiedId>().ok()?;
     Some(title.trim())
 }
