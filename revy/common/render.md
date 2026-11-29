@@ -32,6 +32,8 @@ list the renderer, it reads `~/.claude/skills/<renderer>/SKILL.md` and follows i
 - per repository, the studied revision's worktree as its root (`--repo`; [evidence.md](evidence.md) § Worktrees,
   rebuilt when gone; the checkout itself while no revision is fixed yet), with its alias when there are several,
   and its link base as `<web-url>@<link-commit>` (`--link`; [evidence.md](evidence.md) § Recording);
+- per repository whose root is a worktree, the user's own checkout as `--local-root [<alias>=]<checkout>`, so
+  open-locally links outlive the worktree;
 - each FAQ entry collapsed;
 - the look requests the skill names.
 
