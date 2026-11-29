@@ -63,9 +63,8 @@ the user's **baseline**: what they have already been shown. Without one, the bas
 
 Every question you put to the user, at any step:
 - comes batched with the step's other questions, each with your recommended default;
-- carries its full context per `common/writing.md` § Questions — the user switches between many sessions and
-  remembers nothing of this one: name the plan and the task, what is settled, and why this question is asked
-  now; a baseline section that already covers part of it is linked, never assumed read;
+- carries its full context per `common/writing.md` § Questions, naming the plan and the step; a baseline
+  section that covers part of it is linked and restated;
 - is logged in the question list of `Problem`, with its default and its answer.
 
 A batch that needs more context than a line or two per question goes on a rendered page per
