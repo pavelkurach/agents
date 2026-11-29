@@ -207,8 +207,11 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
 
   const { preamble, sections } = splitSections(tokens);
   const titles = new Set(sections.map((s) => s.title));
-  [['order', look.order], ['fold', look.fold], ['collapse', look.collapse]].forEach(([key, list]) =>
-    list.filter((t) => !titles.has(t)).forEach((t) => warn(`look.${key} names unknown section "${t}"`, 'look file')),
+  // The title and its lead always open the page, so naming the title in `order` asks for what already holds.
+  const docTitle = preamble.find((t, i) => preamble[i - 1]?.type === 'heading_open' && preamble[i - 1].tag === 'h1');
+  const orderable = new Set([...titles, ...(docTitle ? [plainText(docTitle).trim()] : [])]);
+  [['order', look.order, orderable], ['fold', look.fold, titles], ['collapse', look.collapse, titles]].forEach(([key, list, known]) =>
+    list.filter((t) => !known.has(t)).forEach((t) => warn(`look.${key} names unknown section "${t}"`, 'look file')),
   );
   const snippets = look.emphasis.filter((e) => !titles.has(e));
   const hit = emphasiseSnippets(tokens, snippets);

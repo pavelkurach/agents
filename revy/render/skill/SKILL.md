@@ -24,15 +24,18 @@ everything it can draw.
 
 Read the markdown and the presentation file. For each section, pick its best form per
 [visuals.md](references/visuals.md); for each request in the presentation file, decide how to meet it. A request
-to redraw an existing diagram is met by restyling it — kind classes, caption — keeping its nodes and edges.
+to redraw an existing diagram is met by restyling it — kind classes, caption — keeping its nodes and edges. A request
+for a form the renderer lacks (a slice card, a before/after pair, test badges) is met by the nearest component or an
+inserted figure, and the substitution goes in your report.
 
-**Done:** every section and every presentation request is mapped to a named form, and you know whether any figure
-is to be inserted.
+**Done:** every section and every presentation request is mapped to a named form — substitutions named — and you
+know whether any figure is to be inserted.
 
 ### 2. Look file
 
 Write `look.json` in the output directory (fields in components.md § Look file): section order, folds, emphasis,
-the list-tail fold, and `watermark` — `"DRAFT"` when the caller says the document is not final.
+the list-tail fold, and `watermark` — `"DRAFT"` when the caller says the document is not final. The title and its
+lead always open the page; `order` places the `##` sections after them.
 
 **Done:** every placement, fold, and emphasis the presentation file asks for is in `look.json`.
 
@@ -56,7 +59,7 @@ node <this skill>/render/render.mjs --plan <plan> [--source <original.md>] --loo
 
 `--local-root` is where local file links open, the reader's own checkout, when `--repo` is a scratch worktree that
 goes away (default: the `--repo` root). `--lint` in place of `--out <dir>`, with every other flag the same, runs the
-same render without writing and ends `✓ lint clean` or `✗ lint: N errors, M warnings`. On first use run
+same render without writing and ends with `✓ lint clean` or `✗ lint: <N> errors, <M> warnings`. On first use run
 `npm install --prefix <this skill>/render` (once, needs network).
 
 **Done:** it printed `wrote <path>`, and every `warn:` line is fixed or reported.
@@ -70,8 +73,9 @@ node <this skill>/render/check.mjs <dir>/<original name>.html --full <dir>/shots
 It renders 1440, 1024, and 390 px in light and dark, prints one `✗` line per defect — page overflow, text under
 12 px, text overflowing its shape or overlapping, clipped boxes, headings touching what follows — and writes a
 contact sheet and full-page shots. Look at them too: a section in the wrong place, a figure that does not make
-its claim. Fix and repeat, at most twice. The last line is always `✓ check passed` or `✗ check failed: N problems`,
-and the exit code is 0, 1 or 2 (no browser found; say so); no such line means the check did not run.
+its claim. Fix and repeat, at most twice. The last line is always `✓ check passed: no problems` or
+`✗ check failed: <N> problems` (`1 problem` for one), and the exit code is 0, 1 or 2 (no browser found; say so); no
+such line means the check did not run.
 
 A defect in the document or your figures you fix there. A defect in the renderer's own CSS or script — the page
 breaks on content it is documented to handle — you report as is: the `✗` line and the page path. The page and the

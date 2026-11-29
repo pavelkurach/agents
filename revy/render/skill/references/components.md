@@ -19,7 +19,7 @@ green with a `✓` disc: the success path, apart from `new` (added).
   "emphasis": ["Risks and accepted unknowns", "exact text to highlight"], "tail": 5, "watermark": "DRAFT" }
 ```
 
-Every field is optional. `order`: h2 titles shown first, in this order; the rest keep their place after them.
+Every field is optional. `order`: h2 titles shown first, in this order; the rest keep their place after them. The h1 title and its lead always open the page, so naming the title here is accepted and changes nothing.
 `collapse`: h2 titles whose `###` entries each become a closed disclosure, listed under the section in the side
 navigation (an explanation's FAQ: `"collapse": ["FAQ"]`).
 `fold`: h2 titles drawn closed, their summary a one-line digest (row/item counts, else the first sentence).
@@ -183,7 +183,7 @@ at the edge that hides content and shows a "scroll →" cue in its bottom-right 
 
 **Lint.** `render.mjs --lint` with a render's flags, `--out` left out, runs the render and writes nothing: the same
 `warn:` lines, an `error:` line for each block shown as source (a Mermaid or component block that cannot be drawn),
-then `✓ lint clean` or `✗ lint: N errors, M warnings`. It exits 1 when there is an error. Paths are checked only
+then `✓ lint clean` or `✗ lint: <N> errors, <M> warnings` (`1 error`, `1 warning` for one). It exits 1 when there is an error. Paths are checked only
 against the `--repo`s given, so pass the render's `--repo` and `--link` too.
 
 ## Mermaid — ```` ```mermaid <caption> ````

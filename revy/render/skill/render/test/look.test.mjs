@@ -54,3 +54,8 @@ test('a glossary list with an item that is not term: definition stays a list', a
   const { html } = await render('# T\n\nGlossary:\n- probe: one call\n- see the design notes\n');
   assert.equal(html.includes('<dl class="glossary">'), false);
 });
+
+test('look.order naming the document title, which always comes first, does not warn', async () => {
+  const { warnings } = await render('# The plan\n\nGoal: one line.\n\n## Scope\n\nx\n', { look: { order: ['The plan', 'Scope'] } });
+  assert.deepEqual(warnings, []);
+});
