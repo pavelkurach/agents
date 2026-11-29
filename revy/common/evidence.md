@@ -143,6 +143,9 @@ revision, as `path:L<a>-L<b>`, or `path::symbol:L<a>-L<b>` to name its symbol to
 § Code references); runtime and absence items cite no lines. An item may end `| backs: <statement>`,
 naming the statement it backs. The document cites items by id.
 
+What it showed is one fact in about 200 characters, since it is what the reader's popup shows; a finding of
+several facts becomes several items. The verifier flags a longer line as a must-fix.
+
 Per repository, the log also records the **link base**, so the page can link code:
 - the web URL — `origin` as `https://<host>/<owner>/<repo>` — and the host kind (GitHub, GitLab, Bitbucket);
 - the link commit — the studied commit (`base` for a snapshot) when a remote branch contains it, else its

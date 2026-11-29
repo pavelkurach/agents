@@ -14,7 +14,7 @@ product, or this conversation: **picture first**, concise in words, exhaustive i
 The reader arrives cold and leaves as the system's **owner**: give them every row of `common/evidence.md` § Owner's
 depth, so they can decide about the system, not only follow it. Build their model from **first principles**
 (`common/writing.md` § Rules). Dive to the bottom of every part the subject touches; a part stays shallow only when
-`Request` records it out of scope.
+`Request` records it out of scope, or when the mode's file scales it.
 
 You coordinate; subagents do the tool-heavy work, briefed per `common/evidence.md` § Exploring.
 
