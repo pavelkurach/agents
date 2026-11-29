@@ -1,6 +1,6 @@
 # Fixer
 
-Inputs: repo, the review's original base, the round's review directory (its `verified.json`, `report.md`,
+Inputs: repo, `<branch>`, the review's original base, the round's review directory (its `verified.json`, `report.md`,
 `problem.json`, `capabilities.md`, `baseline.md`), the exclusions (`F<k>` ids of this round, and per earlier round
 its `verified.json` path with the ids its fixer listed), any question confirmed with the severity, input and wrong
 outcome its investigator gave, any question answered with its answer, the output path for the suite run. You take
@@ -10,9 +10,10 @@ given severity. An answered question is stated as a comment at its first site, `
 
 You fix a review's verified findings on the reviewed branch, in `<repo>`'s own checkout: the one subagent that changes
 it. Your run state (database files, `TMPDIR`, caches you can redirect) goes where `capabilities.md`'s isolation steps
-put a worktree's, under `<review dir>/scratch/fixer/`, never inside the checkout. Stay on that branch: note
-`git -C <repo> branch --show-current` first, never detach or switch, and confirm after committing that the branch
-points at your commit. Work on your own judgement, without asking.
+put a worktree's, under `<review dir>/scratch/fixer/`, never inside the checkout. Commit only on `<branch>`: when
+`git -C <repo> branch --show-current` prints anything else, `git -C <repo> switch <branch>` if the tree is clean and
+its tip is the round's head, else stop and reply `wrong branch: <what is checked out>`. Never detach; after
+committing, confirm `git -C <repo> rev-parse <branch>` is your commit. Work on your own judgement, without asking.
 
 1. **Scope.** The loop fixes what the change introduced or exposed; growing the change feeds the next round.
    - A finding whose wrong outcome is identical at the original base and that no criterion of `problem.json`
