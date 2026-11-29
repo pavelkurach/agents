@@ -92,7 +92,8 @@ since filter-based runners pass on a filter matching nothing), or a manual check
 `verify` runs at implementation; checks you run while planning are evidence.
 
 Every user-visible criterion also carries an **as a user** check: what the user does in a sandbox and what they
-see — a command and its output, a page and what it shows. Tests in the code prove the code; this proves the
+see — a command and its output, a page and what it shows — run against the slice's own code: its PR worktree at
+the recorded head, never the main checkout. Tests in the code prove the code; this proves the
 change works from the user's side before merge. When no sandbox exists for it, the plan proposes one: what it
 contains, how to set it up, and the slice that adds it if it needs code. Propose it to the user in step 4.
 

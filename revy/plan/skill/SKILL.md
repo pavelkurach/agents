@@ -36,12 +36,12 @@ Plan directory: `~/.revy-plan/plans/<slug>/`, the slug a kebab-case noun phrase 
 | File | Holds | Reader |
 |---|---|---|
 | `plan.md` | the plan's content — only what is needed to act on it, diagrams included | the user, the implementer, reviewers |
-| `log.md` | the evidence ledger and how the plan was built, under these headings: `Status`, `Problem`, `Capabilities`, `Evidence`, `Decisions`, `Reviews`, `Patches` | reviewers, the renderer (`Evidence`), you on resume |
+| `log.md` | the evidence ledger and how the plan was built, under these headings: `Status`, `Problem`, `Capabilities`, `Decisions`, `Reviews`, `Patches`, `Evidence` — `Evidence` last, so later items append beneath it | reviewers, the renderer (`Evidence`), you on resume |
 | `presentation.md` | the plan's look — reading order, visual form, emphasis | the renderer |
 | `revision.diff` | the snapshot's uncommitted changes, per `common/evidence.md` § Snapshot | worktree rebuilds |
 | `render/` | the renderer's output | the user |
 | `questions-<n>.md` | a question batch with its context, per `common/writing.md` § Questions | the user |
-| `scratch/` | subagent outputs, checkpoints, worktrees | subagents |
+| `scratch/` | subagent outputs, checkpoints, worktrees; created with the plan directory | subagents |
 
 `Status` names the current step and what remains; update it after every step. Before step 1, read the `Problem`
 of each plan directory's `log.md` under `~/.revy-plan/plans/` (directories without one are not plans): one
@@ -72,7 +72,9 @@ Every question you put to the user, at any step:
 A batch that needs more context than a line or two per question goes on a rendered page per
 `common/writing.md` § Questions, written in the plan directory.
 
-When your session or brief gives no way to reach the user, your recommended default is the answer: log it as
+When the user is reachable only through a dispatcher, return the batch to it — with the context above — and wait
+for the answers. When your session or brief gives no way to reach the user, your recommended default is the
+answer: log it as
 such, and list it in the plan's Risks and accepted unknowns as an assumption the user has not confirmed. A
 **Done** criterion that needs the user's answer is then met by the logged default.
 
@@ -89,7 +91,8 @@ recommended default.
 ### 2. Frame and clarify
 
 Write `Problem`: the request as given, then the goal, constraints, and acceptance intent. Ask the user every
-question whose answer changes the design. The settled scope goes into `plan.md`. Ask again whenever a later step
+question whose answer changes the requirements or scope; design forks wait for step 4, once the evidence is in.
+The settled scope goes into `plan.md`. Ask again whenever a later step
 surfaces a new one.
 
 **Done:** every requirement is stated by the user or is an assumption the user confirmed.
@@ -99,7 +102,7 @@ surfaces a new one.
 Snapshot the working tree first, before reading any code, per `common/evidence.md` § Snapshot, recording it in
 `Problem`. For a bug, reproduce it and trace its root cause per [evidence.md](references/evidence.md) § Bug.
 Gather evidence per `common/evidence.md` and [evidence.md](references/evidence.md), dispatching explorers per
-`common/evidence.md` § Exploring.
+`common/evidence.md` § Exploring; an area of a few small files you read yourself, once each.
 
 **Done:** every row of evidence.md § Enumerate in full is covered; every impact lane is accounted for; the
 owner's depth and the orientation are recorded per evidence.md § Recording; for a bug, the reproduction is red
@@ -146,10 +149,12 @@ same way.
 ### 8. Present
 
 Write `presentation.md` per [writing.md](references/writing.md). Render `plan.md` per `common/render.md`, with
-`renderer` read from `~/.revy-plan/config.toml` and `presentation.md` as the look requests.
+`renderer` read from `~/.revy-plan/config.toml` and `presentation.md` as the look requests. A lint warning about
+`plan.md` content comes back to you: fix it in `plan.md` as a patch (wording needs no re-review) and render again.
 
 **Done:** the page check in `common/render.md` passes, and the user has the page path plus the plan's
-`Blind spot:` line from Risks.
+`Blind spot:` line from Risks. A dispatcher also gets, in the same return, the plan path and every slice with
+its name, `needs`, files, verify, and as-a-user check.
 
 ## Follow-ups
 
