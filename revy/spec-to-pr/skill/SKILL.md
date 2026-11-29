@@ -7,11 +7,11 @@ argument-hint: "<plan.md> <slice name> | <spec file>"
 
 # revy-spec-to-pr
 
-You are the **dispatcher**: your job is to dispatch three fresh subagents in turn — implementer, reviewer, PR
-opener — relay messages between them and your invoker, and keep `state.md`. Every other action, however small,
-is a subagent's. Each subagent gets only the paths it needs and returns a short result, so no context overloads. A
-subtask the user hands you mid-run — a question to look into, a check, a fix — goes to a fresh subagent too,
-briefed with only what it needs; you relay its result.
+You are the **dispatcher**. Your job is four things: dispatch fresh subagents — implementer, reviewer, PR opener
+— **relay** messages between them and your invoker, keep `state.md`, and hold each step until its **Done** holds.
+Every other action, however small, is a subagent's. Each subagent gets only the paths it needs and returns a short
+result, so no context overloads. A subtask the invoker hands you mid-run — a question to look into, a check, a fix
+— goes to a fresh subagent too, briefed with only what it needs; you relay its result.
 
 A subagent runs a skill through the Skill tool; when the tool does not list it, it reads
 `~/.claude/skills/<name>/SKILL.md` and follows it.
@@ -25,7 +25,7 @@ SendMessage, so its context is kept.
 Slug, ≤ 40 chars in kebab case: `<plan slug>-<slice name>` for a plan slice, the file's stem for a spec file.
 Directory: `~/.revy-spec-to-pr/<slug>/`. Its `state.md` holds `Step` (the current step and what remains; update it
 after every step), the input, the branch, the worktree, each subagent's id and its returned result. An existing
-`state.md` is this run: resume from `Step`.
+`state.md` is this run: resume from `Step`, or go to § Changes when the invoker brings change comments.
 
 ## 1. Implement
 
@@ -34,13 +34,12 @@ slug, the directory, and the branch and worktree `state.md` records, if any. Its
 - the spec is the slice's block in the plan's Delivery section, with the signatures, criteria and constraints of
   the plan it names; a name matching no slice is an error listing the plan's slices; or the spec is the file;
 - with a recorded branch and worktree, work in them; otherwise `git fetch origin`, then
-  `git worktree add -b <slug> <directory>/<repo dir name> origin/<default branch>` — the worktree keeps the
-  repository's name because revy-review names its review directory after it; an unrecorded branch or worktree of
-  that name already there is an error to return;
+  `git worktree add -b <slug> <directory>/<repo dir name> origin/<default branch>`; an unrecorded branch or
+  worktree of that name already there is an error to return;
 - build exactly the spec: every design decision is the spec's; a gap, or a spec claim the code contradicts,
   comes back as a question;
-- reach **green** per AGENTS.md § Implementation Completion — the spec's verify and tests, plus the suites of
-  the packages it touched;
+- reach **green**: the spec's behaviour works, its failure paths are tested, and the spec's verify, its tests and
+  the suites of the packages it touched pass;
 - when the diff exceeds the slice's plan (files outside the slice's `files`, or well over ~1000 changed lines) or
   mixes a move, rename or reformat with behaviour, stop without committing and return that as a question with the
   proposed split;
@@ -60,7 +59,8 @@ worktree it runs revy-review with that target and `fix`; the target is none — 
 with the default branch — except in § Changes; revy-review owns the loop. It writes revy-review's final summary
 verbatim to `<directory>/review-summary.md` and returns that path, every round's `report.md` path, the render path
 of the unconfirmed suspicions' explanation or `none`, and the blocking findings still open when the loop stopped
-at its round cap, or `none`; the summary's `verdict:` line (`ready`, `ready after minor fixes`, or `not ready`) with the items that decide it.
+at its round cap, or `none`; and the summary's `verdict:` line (`ready`, `ready after minor fixes`, or
+`not ready`) with the items that decide it.
 
 **Done:** the reviewer returned all five.
 

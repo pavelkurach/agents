@@ -6,10 +6,10 @@ settle is an **open item**: the skill names the section open items go to, and ea
 
 ## Exploring
 
-You coordinate; subagents do the tool-heavy work. Brief each one with only what its task needs — the goal, the
-paths to read, the repo root, the capabilities, an output path — and require a short return: the result, how it
-was verified, open items, risks, open questions. Tool output stays inside the subagent. Run independent subagents
-together. Explorers can run on a cheaper model; drafting, verifying, and reviewing need a strong one.
+Brief each subagent with only what its task needs — the goal, the paths to read, the repo root, the
+capabilities, an output path — and require a short return: the result, how it was verified, open items, risks,
+open questions. Tool output stays inside the subagent. Run independent subagents together. Explorers and
+mechanical quick checks can run on a cheaper model; drafting, verifying, and reviewing need a strong one.
 
 Inventory capabilities by purpose first: code intelligence (definitions, references, call hierarchy) per language
 touched; the project's own build, run, and test commands; structured and text search. A tool the harness loads on

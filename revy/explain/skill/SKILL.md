@@ -36,11 +36,9 @@ Their open items go under Gaps.
 | `how-it-works` | a flow, feature, or concept — *how authentication works in this surface* | [how-it-works.md](references/how-it-works.md) |
 | `task` | a feature to build or a bug to fix — a ticket, an issue, a description | [task.md](references/task.md) |
 | `pull-request` | a PR/MR number or URL | [pull-request.md](references/pull-request.md) |
-| `review-report` | a code review report whose every finding needs explaining | [review-report.md](references/review-report.md) |
+| `review-report` | a code review report whose every finding needs explaining, or its unconfirmed suspicions | [review-report.md](references/review-report.md) |
 | `code` | a file, module, type, or function — *explain `Session::refresh`* | [code.md](references/code.md) |
 | `follow-up` | any question about an existing explanation | § Follow-ups |
-
-Every mode also covers `common/evidence.md` § Owner's depth, scoped to what its subject touches.
 
 `task` and `pull-request` map the **terrain, not the route**: the solution, the fix, and the verdict stay the
 reader's. A fact the evidence proves — a cause, a consumer the change breaks — is terrain, shown with its ids.
@@ -53,7 +51,7 @@ Directory: `~/.revy-explain/explanations/<slug>/`. Slug: a kebab-case noun phras
 |---|---|
 | `explanation.md` | the explanation — content and Mermaid diagrams, citing evidence ids |
 | `log.md` | `Status` (current step, what remains; update it after every step), `Request` (verbatim, mode, scope, the snapshot, the link base), `Evidence` (the ledger, per `common/evidence.md` § Recording) |
-| `report.md` | `review-report` only: the report, verbatim |
+| `report.md` | `review-report` only: the report, verbatim; several reports are `report-1.md`, `report-2.md`, … |
 | `revision.diff` | the snapshot's uncommitted changes, per `common/evidence.md` § Snapshot |
 | `render/` | the renderer's output |
 | `scratch/` | subagent outputs, worktrees |
@@ -89,8 +87,9 @@ covering it in full, or a Gaps entry saying what is missing.
 Write `explanation.md` per `common/writing.md` and [writing.md](references/writing.md), with the mode's **Body** as
 its body.
 
-**Done:** every section is present, or one line says why it is empty; every term is defined where first used;
-every claim and every diagram edge cites an evidence id.
+**Done:** every section of [writing.md](references/writing.md) § explanation.md is present (Separately and FAQ
+only with entries), or one line says why it is empty; every term is defined where first used; every claim and
+every diagram edge cites an evidence id.
 
 ### 4. Verify
 
@@ -98,8 +97,8 @@ Dispatch a fresh verifier with the paths of `explanation.md`, `log.md`, `common/
 [writing.md](references/writing.md), and the repo root. It:
 - checks every claim and diagram edge against its cited source, and every snippet character for character against
   the explained revision;
-- runs `common/render.md` § Lint; a failing diagram and every lint warning on `explanation.md` is a must-fix, and
-  with no parser it says so;
+- runs `common/render.md` § Lint; a failing diagram and every warning that section says to fix is a must-fix;
+  when no lint or parser can run, it reports the diagrams unchecked;
 - reads as the cold reader, listing each term used before its definition, each skipped step, each passage breaking
   `common/writing.md` § Rules;
 - tags each finding **must-fix** (wrong or unbacked claim, wrong edge, undefined term, skipped step, failing
@@ -107,9 +106,9 @@ Dispatch a fresh verifier with the paths of `explanation.md`, `log.md`, `common/
 
 Fix every must-fix and each polish item confined to one passage. A fresh verifier re-checks only the changed
 sections; repeat until one returns no must-fix. Round three is the last verifier round: after it, fix and
-self-check the remaining mechanical must-fixes and show the user the rest. The trust line (writing.md §
-explanation.md) counts the whole document: each claim keeps its latest tag, from whichever round last checked
-its section.
+self-check the remaining mechanical must-fixes and show the user the rest. Each claim keeps the tag of the latest
+round that checked its section; the trust line counts those tags per [writing.md](references/writing.md)
+§ explanation.md.
 
 **Done:** the last verifier returns no must-fix, or after round three each remaining must-fix is fixed and
 self-checked or shown to the user; every `unsettled` claim sits under Gaps; the trust line matches the final tags.
@@ -119,13 +118,13 @@ self-checked or shown to the user; every `unsettled` claim sits under Gaps; the 
 Render `explanation.md` per `common/render.md`, with the link bases in `Request` and the look requests in
 [writing.md](references/writing.md) § Presentation.
 
-**Done:** the page check in `common/render.md` passes, and the user has the page path, the Answer line, and the
-Gaps.
+**Done:** `common/render.md` § Page check passes, and the user has the page path, the Answer line, and the Gaps.
 
 ## Follow-ups
 
 Answer every question the user asks about an explanation per `common/faq.md`. For this skill:
-- refreshing a pull request's explanation is pull-request.md § Re-run;
-- new evidence covers the Enumerate rows the question touches, gathered per § Steps 2;
-- patching the body is fixing it in place;
-- before re-rendering, verify the entry and every changed section (§ Steps 4).
+- refreshing is a new snapshot (step 2), fresh evidence for each ledger item whose cited file moved, and an update
+  of every section citing it; a pull request refreshes per [pull-request.md](references/pull-request.md) § Re-run;
+- new evidence covers the Enumerate rows the question touches, gathered per step 2;
+- a body patch edits `explanation.md` in place;
+- before re-rendering, verify the entry and every changed section (step 4).

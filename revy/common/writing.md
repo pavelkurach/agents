@@ -24,8 +24,7 @@ renderer implements. Each skill's own writing file gives its sections and what i
   - the design as a consequence: a diagram from forces to concepts to mechanisms, so the reader could re-derive it.
 
   Claims about this system cite evidence; a general concept cites a `via:doc` source when it is not common
-  knowledge. A plan has no section for it: the model lands in Decisions, where each decision's why is argued
-  from the system's forces and constraints rather than convention, and in Owner's view, as rationale.
+  knowledge. Each skill's writing file names the section the model lands in.
 
 ### Diagrams
 
@@ -142,6 +141,9 @@ A paragraph, line, or bullet starting with exactly one of:
 - A snippet fence carries its language, location — lines of the studied revision — and evidence id:
   ```` ```rust src/rules.rs:240-260 E7 ````. Its notes follow the closing fence directly, each starting with its
   range: `L250-L258 — retries once, then gives up`; one line is written as a range, `L247-L247`.
+- A located diff fence carries `diff`, the path, the evidence id, and the PR when there is one:
+  ```` ```diff src/rules.rs E7 PR #42 ````; its body is `@@` hunks. Its notes key head lines `L250-L258 — …` and
+  removed base lines `-L40-L52 — …`.
 
 ### Links
 

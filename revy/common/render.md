@@ -11,7 +11,8 @@ renders the documents, recommending `revy-render`, which implements every form o
 ## Lint
 
 With `revy-render`, lint the document before the hand-off and fix every warning it prints on the document — a
-path or symbol not found, a line range off, a diagram that fails to draw:
+path or symbol not found, a line range off, a diagram that fails to draw. A `file is not committed at HEAD`
+warning names a file the snapshot holds uncommitted; it is expected, and the page links that file locally:
 
 ```sh
 node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --evidence <dir>/log.md
