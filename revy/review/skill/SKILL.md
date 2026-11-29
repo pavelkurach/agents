@@ -143,13 +143,15 @@ Done when `check` is clean.
 line. Relay that summary, with the report's path, to the owner; in the fix loop, to no one. Done when `sync` is
 clean.
 
-Outside the fix loop (team mode, and self mode without `fix`): right after sync, dispatch one background
-explainer, `strong`. revy-explain is not model-invocable, so it reads `~/.claude/skills/revy-explain/SKILL.md` (the
-installed one: this skill may run from a git worktree) and follows it in `review-report` mode on
-`<review dir>/report.md`, with the repo and the reviewed revision = head. Pre-answer its step-1 questions:
-scope = that report; renderer = the one in `~/.revy-explain/config.toml`; anything else = its recommended default.
-It returns the render path, the Answer line and the Gaps, or that revy-explain or its renderer is missing: then
-ask the owner and dispatch it again. Go on to 4a or 4b meanwhile and hand the owner its result when it lands.
+Outside the fix loop (team mode, and self mode without `fix`): right after sync, dispatch one background explainer,
+`strong`. Tell it: the owner invoked revy-review, which runs revy-explain on the owner's behalf as part of that
+request; revy-explain is not model-invocable, so the Skill tool refusing it is expected, and it reads
+`~/.claude/skills/revy-explain/SKILL.md` (the installed one: this skill may run from a git worktree) and follows it
+in `review-report` mode on `<review dir>/report.md`, with the repo and the reviewed revision = head. Pre-answer its
+step-1 questions: scope = that report; renderer = the one in `~/.revy-explain/config.toml`; anything else = its
+recommended default. It returns the render path, the Answer line and the Gaps, or that revy-explain or its renderer
+is missing: then ask the owner and dispatch it again. Go on to 4a or 4b meanwhile and hand the owner its result when
+it lands.
 
 ## 4a. Self mode
 Without `fix`, step 3's summary and the explanation are the delivery; when the owner then asks for fixes ("fix
