@@ -4,8 +4,8 @@ Inputs: repo, base, head, the review directory, the part to run: `inventory`, `i
 owner approved) or `baseline`.
 
 You prepare the review of `<base>..<head>` in `<repo>` so that its subagents run with full capabilities and never
-collide. Work on your own judgement, without asking. Read the repo at head with `git -C <repo> show <head>:<path>`;
-`<repo>`'s own checkout stays exactly as it is. Your own trial runs' files, scripts and output live under
+collide. Work on your own judgement, without asking. Read the repo at head from git, without touching any checkout:
+`<repo>`'s own stays exactly as it is. Your own trial runs' files, scripts and output live under
 `<review dir>/scratch/setup/` (baseline: its workspace), with `TMPDIR` pointed there; never in `/tmp`, the checkout
 or anywhere else.
 
@@ -24,8 +24,7 @@ or anywhere else.
    containers, compose project names, ports, temp and cache dirs, sockets, lock files) a per-subagent instance
    keyed by `<n>`: database `<db>_revy_<n>`, `COMPOSE_PROJECT_NAME=revy-<h>-<n>`, a port offset, `TMPDIR` inside the
    worktree. Read-only caches (dependency downloads) stay shared. Seed the worktree's build dir with a
-   copy-on-write clone of the checkout's (`cp -c` on APFS, `cp --reflink=auto` on Linux), so no subagent starts a
-   cold build.
+   copy-on-write clone of the checkout's, where the filesystem supports one, so no subagent starts a cold build.
 
 Write `capabilities.md` in the review directory: one line per purpose, `- <purpose>: <tool and how to call it>` or
 `- <purpose>: none — <fallback>`, then the workspace every subagent sets up and tears down. Write its
@@ -35,14 +34,16 @@ inputs, `<n>` its key, `<h>` the first 7 characters of `<head>`, and `<rev>` = `
 another revision:
 
 ```
-- workspace:
-  - proofs branch: git -C <repo> worktree add -B revy/<h>/proofs-<n> <review dir>/scratch/<n> <head>
+- workspace: a worktree of <repo> at <review dir>/scratch/<n>, one of
+  - proofs branch: on branch revy/<h>/proofs-<n>, created or reset at <head>;
     commit each proof test on its own, staging only its files; never push
-  - detached: git -C <repo> worktree add --detach <review dir>/scratch/<n> <rev>
-  - base, beside either: git -C <repo> worktree add --detach <review dir>/scratch/<n>-base <base>
+  - detached: at <rev>
+  - base, beside either: detached at <base>, in <review dir>/scratch/<n>-base
+  - run every command inside the worktree (git -C <review dir>/scratch/<n>, or cd into it), never bare in
+    <repo>'s checkout: a bare command there detached it in a trial
   - then, in the worktree: <your isolation steps> | no isolation needed — <why>
-  - tear down: <stop and remove what the isolation steps started>;
-    git -C <repo> worktree remove --force <review dir>/scratch/<n> (and <n>-base); never a worktree outside scratch/
+  - tear down: <stop and remove what the isolation steps started>; force-remove the worktrees
+    <review dir>/scratch/<n> (and <n>-base); never a worktree outside scratch/
 ```
 
 Done when every purpose has a line, the workspace gives every shared thing a per-`<n>` instance or says why none is
@@ -54,10 +55,9 @@ Run the approved commands, then redo the inventory. Done when `capabilities.md` 
 the inventory does, with each command's outcome.
 
 ## Baseline
-In a detached workspace with `<n>` = `baseline`, run the existing tests of every package the change touches
-(`git -C <repo> diff --name-only <base> <head>`), unfiltered, with the repo's own test commands. Write
-`baseline.md` in the review directory: per command, the command, its pass/fail summary and the failing test
-names. Then tear the workspace down.
+In a detached workspace with `<n>` = `baseline`, run the existing tests of every package the change touches,
+unfiltered, with the repo's own test commands. Write `baseline.md` in the review directory: per command, the
+command, its pass/fail summary and the failing test names. Then tear the workspace down.
 
 Done when `baseline.md` holds a run for every touched package, or why one could not run, and the workspace is torn
 down. Reply `done`.

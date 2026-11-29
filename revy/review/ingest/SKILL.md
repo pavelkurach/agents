@@ -31,14 +31,14 @@ Read `<revy>/rules/README.md` (rule format), `<revy>/reviewer.md` (what a review
 
 ## 1. Extract claims
 
-| source | read with |
+| source | how to read it |
 |---|---|
-| PDF | Read with `pages`, 20 at a time |
-| EPUB | `pandoc -t gfm <file> -o <work>/source.md`, then Read |
-| Markdown | Read |
-| URL | `curl -sL <url> \| pandoc -f html -t gfm -o <work>/source.md`, then Read: raw text, never a summarising fetch, which drops and invents facts. Every page this skill fetches, the critic's included, is read this way |
-| postmortem | Read; the claim is the failure's mechanism, not its timeline |
-| PR | `gh pr view <n> --json title,body,comments`, `gh pr diff <n>`, and the fix that followed; the claim is the mechanism review missed |
+| PDF | directly, 20 pages at a time |
+| EPUB | converted to Markdown at `<work>/source.md` |
+| Markdown | directly |
+| URL | `curl -sL <url> \| pandoc -f html -t gfm -o <work>/source.md`, then read: raw text, never a summarising fetch, which drops and invents facts. Every page this skill fetches, the critic's included, is read this way |
+| postmortem | directly; the claim is the failure's mechanism, not its timeline |
+| PR | its title, description, comments and diff, and the fix that followed; the claim is the mechanism review missed |
 
 A claim is a mechanism: construct → behaviour → consequence. Record every one, including those you expect to cut, as
 a row of `<work>/claims.md`: `| # | claim | location |`, location as `p.<n>`, `§<heading>`, `<url>#<anchor>` or

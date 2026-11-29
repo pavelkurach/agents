@@ -1,6 +1,6 @@
 # Rules audit: changes
 
-Bar: important and non-obvious to an Opus-class reviewer already running `reviewer.md` (impact tracing, the
+Bar: important and non-obvious to a reviewer on the strongest model already running `reviewer.md` (impact tracing, the
 edge-case matrix, the sibling-code comparison). Rule files only, `recipes/` excluded: 129 before, 132 after.
 
 Across all kept rules: every `When` drops the leading "The diff …" and opens on the construct the reviewer sees, so
