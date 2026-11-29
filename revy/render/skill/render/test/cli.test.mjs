@@ -115,16 +115,16 @@ test('a --link sha the --repo does not have exits 1 naming both', () => {
   assert.deepEqual({ code: r.status, err: r.stderr }, { code: 1, err: `error: --link sha 0000000000000000000000000000000000000001 is not a commit in --repo ${path.dirname(CLI)}; fetch it or pick a sha the repo has\n` });
 });
 
-test('--lint of a clean document prints nothing, exits 0 and writes nothing', () => {
+test('--lint of a clean document prints only that it is clean, exits 0 and writes nothing', () => {
   const d = dir();
   const r = run('--lint', '--plan', file(d, 'plan.md', '# T\n\nok\n'));
-  assert.deepEqual({ code: r.status, out: r.stdout, files: readdirSync(d) }, { code: 0, out: '', files: ['plan.md'] });
+  assert.deepEqual({ code: r.status, out: r.stdout, files: readdirSync(d) }, { code: 0, out: '✓ lint clean\n', files: ['plan.md'] });
 });
 
 test('--lint prints warnings as warn lines and exits 0', () => {
   const d = dir();
   const r = run('--lint', '--plan', file(d, 'plan.md', '# T\n\n```\nplain\n```\n'));
-  assert.deepEqual({ code: r.status, out: r.stdout }, { code: 0, out: 'warn: code block has no language; shown plain — plan.md:3\n' });
+  assert.deepEqual({ code: r.status, out: r.stdout }, { code: 0, out: 'warn: code block has no language; shown plain — plan.md:3\n✗ lint: 0 errors, 1 warning\n' });
 });
 
 test('--lint reports a diagram that cannot be drawn as an error and exits 1', () => {
@@ -142,5 +142,40 @@ test('--lint reports a component that cannot be drawn as an error and exits 1', 
 test('--lint checks evidence ids against the --evidence file', () => {
   const d = dir();
   const r = run('--lint', '--plan', file(d, 'plan.md', '# T\n\nSee E2.\n'), '--evidence', file(d, 'log.md', '## Evidence\nE1 via:read a — b\n'));
-  assert.equal(r.stdout, 'warn: evidence E2 has no entry in log.md; shown as plain text — plan.md:3\n');
+  assert.equal(r.stdout, 'warn: evidence E2 has no entry in log.md; shown as plain text — plan.md:3\n✗ lint: 0 errors, 1 warning\n');
+});
+
+test('--lint ends with the count of errors and warnings', () => {
+  const d = dir();
+  const r = run('--lint', '--plan', file(d, 'plan.md', '# T\n\n```tree\nfiles: nope\n```\n\n```\nplain\n```\n'));
+  assert.equal(r.stdout.trim().split('\n').at(-1), '✗ lint: 1 error, 2 warnings');
+});
+
+test('--lint prints the same warn lines as a render of the same inputs', () => {
+  const d = dir();
+  spawnSync('git', ['init', '-q', d]);
+  const plan = file(d, 'plan.md', '# T\n\nSee `src/gone.rs` and E1.\n');
+  const log = file(d, 'log.md', '## Evidence\nE1 via:read `src/also-gone.rs` — shows it\n');
+  const warns = (r) => r.stdout.split('\n').filter((l) => l.startsWith('warn:'));
+  const rendered = warns(run('--plan', plan, '--evidence', log, '--repo', d, '--out', path.join(d, 'out')));
+  const linted = warns(run('--lint', '--plan', plan, '--evidence', log, '--repo', d));
+  assert.deepEqual(linted, rendered);
+});
+
+test('--local-root points the local links of the primary repo at that checkout', () => {
+  const d = dir();
+  const repo = path.join(d, 'repo');
+  const mine = path.join(d, 'mine');
+  spawnSync('git', ['init', '-q', repo]);
+  spawnSync('git', ['init', '-q', mine]);
+  file(repo, 'a.md', 'x\n');
+  file(mine, 'a.md', 'x\n');
+  run('--plan', file(d, 'plan.md', '# T\n\nSee `./a.md`.\n'), '--repo', repo, '--local-root', mine, '--out', path.join(d, 'out'));
+  assert.ok(readFileSync(path.join(d, 'out', 'plan.html'), 'utf8').includes(`href="file://${encodeURI(path.join(mine, 'a.md'))}"`));
+});
+
+test('a --local-root naming no --repo alias exits 1 naming the aliases', () => {
+  const d = dir();
+  const r = run('--plan', file(d, 'plan.md', '# T\n'), '--repo', d, '--local-root', 'nope=/x', '--out', path.join(d, 'out'));
+  assert.deepEqual({ code: r.status, err: r.stderr.split('\n')[0] }, { code: 1, err: `error: --local-root nope=/x names no --repo alias; aliases: ${path.basename(d)}` });
 });

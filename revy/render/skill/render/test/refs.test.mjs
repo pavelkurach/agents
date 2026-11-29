@@ -12,6 +12,11 @@ test('a link to an id that is not on the page warns', async () => {
   assert.deepEqual(warnings, ['link #nowhere matches no id on the page — plan.md:3']);
 });
 
+test('a link in a free-form figure to an id that is not on the page warns', async () => {
+  const { warnings } = await render('# T\n\n```html-figure Where to look\n<p><a href="#nowhere">there</a></p>\n```\n');
+  assert.deepEqual(warnings, ['link #nowhere matches no id on the page — plan.md']);
+});
+
 test('a link to an id the page has does not warn', async () => {
   const { warnings } = await render('# T\n\n## Flows\n\nSee [the flows](#flows).\n');
   assert.deepEqual(warnings, []);
@@ -63,6 +68,21 @@ test('a heading that defines an id gets that id as its anchor', async () => {
 test('a bare id the document defines in a heading links to it', async () => {
   const { html } = await render('# T\n\n## Risks\n\n### F3 — slow store\n\nx\n\n## Plan\n\nThis answers F3.\n');
   assert.ok(html.includes('This answers <a class="xref" href="#def-F3">F3</a>.'));
+});
+
+test('a link to a heading-defined id by its short anchor goes to that heading', async () => {
+  const { html, warnings } = await render('# T\n\n## Risks\n\n### F1 — slow store\n\nx\n\n## Plan\n\nSee [the first](#f1).\n');
+  assert.deepEqual({ linked: html.includes('<a href="#def-F1">the first</a>'), warnings }, { linked: true, warnings: [] });
+});
+
+test('a heading that defines an id also answers to its short anchors in both cases', async () => {
+  const { html } = await render('# T\n\n## Risks\n\n### F1 — slow store\n\nx\n');
+  assert.ok(html.includes('<span id="f1" aria-hidden="true"></span><span id="F1" aria-hidden="true"></span><h3 id="def-F1">'));
+});
+
+test('a short anchor that is already an id on the page stays that id and warns', async () => {
+  const { html, warnings } = await render('# T\n\n## f1\n\nx\n\n### F1 — slow store\n\ny\n\nSee [it](#f1).\n');
+  assert.deepEqual({ kept: html.includes('<a href="#f1">it</a>'), warnings }, { kept: true, warnings: ['id F1 cannot also answer to #f1, which is already an id on the page; links to #f1 go there — plan.md:7'] });
 });
 
 test('a list item opening with a bold id defines it', async () => {

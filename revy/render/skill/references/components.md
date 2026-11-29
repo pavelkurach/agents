@@ -34,8 +34,9 @@ form, evidence ids — is defined in `common/writing.md` § Markup contract, `co
 the renderer draws it.
 
 Drawn without a block: status words as a table cell's first word or a bullet's first word (`added`,
-`modified`, `removed`), the four markers, backticked paths (linked), footnotes (`[^1]`, listed at the end), and
-a code fence's caption: text after the language (```` ```rust src/lib.rs — entry point ````). An image is never
+`modified`, `removed`), the four markers and `Drift:` (below), backticked paths (linked), footnotes (`[^1]`, listed at
+the end), and a fence's caption: text after the language (```` ```rust src/lib.rs — entry point ````), for code,
+Mermaid and components alike. An image is never
 embedded unless it is a `data:` URI; any other source becomes a link and warns.
 
 The page is one HTML file, `<out>/<name>.html`, named after `--source` when given, else after `--plan`
@@ -45,10 +46,13 @@ nothing is hidden.
 
 **Glossary.** A bullet list of `term: definition` items under a heading or a label containing "Glossary" (`##
 Glossary`, or `Glossary:` inside any section) is a definition list. `a, b: definition` defines two terms. Every
-occurrence of a term in prose, tables, components and Mermaid node labels gets a dotted underline: hover or focus
-shows the definition, click goes to the section the definition links to (`[Stages](#3-stages)`), else to the
-glossary entry. Matching is whole-word, case-insensitive, longest term first, and takes a plural `s`/`es`; never
-inside headings, links, or a code span — a code span that is exactly a term (`` `state.json` ``) is the term.
+entry has the id `g-` plus its term's words (`` `Role::of` `` → `#g-role-of`), numbered from `-2` when two terms
+share them. Every occurrence of a term in prose, tables, components and Mermaid node labels gets a dotted underline:
+hover or focus shows the definition, click goes to the glossary entry — or, when the definition links a place in the
+page (`- circuit breaker: rejects calls after failures [more](#faq)`), there, its popup keeping the link working.
+Matching is whole-word, case-insensitive, longest term first, and takes a plural `s`/`es`; never inside headings,
+links, or a code span — a code span that is exactly a term (`` `state.json` ``, `` `Role::of` ``) is the term, linked
+with its code pill kept.
 
 **Evidence** (`--evidence <log.md>`). The lines under the log's `Evidence` heading, `E<n> via:<marker>
 <citation> — <what it showed>` (optionally ending `| backs: <statement>`), are the ledger. An id `E3` in the
@@ -64,6 +68,13 @@ GitLab `#L245-260`, Bitbucket `#lines-245:260`). A module path `rules::for_langu
 the sha is `local only` (plain, marked, and opening the evidence entry citing it when there is one), and a file
 whose working tree differs from the sha — or a symbol defined only in the working tree — is linked and marked
 `local differs`. Without `--repo`, `--link` links path-shaped spans unverified.
+
+**Local files.** Every path that resolves in a `--repo` — a span, `path:L…`, `path::symbol`, a tree entry, a snippet
+or diff location — also gets a folder icon after its forge link (`open local file`), a `file://` link to the same
+file in the reader's checkout with its absolute path and lines as its tooltip (`file://` opens no line). The checkout
+is `--local-root <path>` for the primary repo, `--local-root <alias>=<path>` for an aliased one, else the repo root;
+a file missing there gets no icon and no warning. A repo without a forge remote, or a file not committed at HEAD,
+links the local file itself, tooltip the same.
 
 **Snippets.** A fence whose first word after the language is a path with lines, ```` ```rust src/rules.rs:240-260
 E7 ````, numbers its lines from 240 and cites the path as a link to those lines; the words after it are the caption
@@ -116,29 +127,38 @@ finds its files inside the repository.
 
 **The ledger.** `--evidence` lines are linted by ledger rules: comma runs stay inline, a bare citation that is one
 place is one span, and whatever the ledger itself is warned about is printed after the document's warnings as
-`evidence: …` under a count.
-
-**Glossary links.** A definition may end with a link, `- circuit breaker: rejects calls after failures [more](#faq)`:
-every mention of the term then links there, and its popup shows the definition with the link working. Multi-word
-terms and their plurals match in prose, tables, component text and diagram nodes; never in headings or inside a
-longer code span.
+`evidence: …` under a count. A path found beside the ledger links that local file; a `scratch/` path that is gone,
+and any path in a `via:runtime` or `via:probe` line that resolves nowhere (a file the run made), is plain code
+without a warning.
 
 **References.** Every reference is a link with a popup on hover or keyboard focus (one popup system; Esc closes):
 - `[Flows](#flows)` to a section, FAQ entry, footnote or definition previews its target (title and first line) and
   opens any fold on the way. A figure is linked as `#fig-` plus the opening words of its caption
   (`#fig-retry-and-breaker` for "Retry and breaker live…"), and previews its caption and a small copy of the drawing.
-  An `#id` that matches nothing on the page warns.
+  Every in-page link whose id is not on the page warns: a markdown link at its line, a figure's or diagram's own link
+  without one.
 - `commit <sha>` (7–40 hex), `PR #<n>` and `issue #<n>` link to the forge of `--link`, or else of the first `--repo`'s
   origin (GitHub, GitLab, Bitbucket); the popup is what the evidence ledger says of the ref, or the bare ref and its
   host. Without a forge they stay text.
 - Outside URLs open in a new tab (`rel="noopener"`); the popup names the domain and the link text.
 - An id the document defines — a heading `### F3 — …`, or a paragraph, list item or table cell opening with `**F3**`
   — makes every bare `F3` elsewhere (not in headings) a link to the definition with its preview. Only defined ids
-  link; defining one twice warns and keeps the first.
+  link; defining one twice warns and keeps the first. A heading that defines an id also answers to `#f3` and `#F3`,
+  so `[the slow store](#f3)` links it too; a short anchor already used by another id on the page stays that id, and
+  warns.
 
 **Lines set apart.** A paragraph starting `Trust:` (bold or not) is the trust callout; keep it before the first
 section so it stays on the first screen under the title. `Answer:` is the answer callout; `Edges:` (a figure's
-per-edge evidence) is a figure note.
+per-edge evidence) is a figure note. A paragraph or bullet starting `Drift:` — where the code has moved on from what
+a document says — is a blue, dashed `≠` callout beside the four markers; its `commit <sha>` refs stay linked.
+
+**Review labels.** A paragraph, list item or table cell starting a [Conventional
+Comments](https://conventionalcomments.org/) label, `<label> [(decorations)]: ` in lower case, shows the label as a
+chip in its kind's colour, its words kept: `issue` red (`failure`), or orange (`risk`) when decorated `non-blocking`
+or `if-minor`; `suggestion` blue (`changed`); `question` violet (`oneway`); `nitpick`, `note`, `thought` grey
+(`context`); `todo`, `chore` amber (`accepted`). Decorations are `blocking`, `non-blocking` and `if-minor`, comma-joined
+(`issue (if-minor, non-blocking): …`); any other decoration, `praise`, or a label without its colon stays text. A
+glossary term named like a label stays a term.
 
 **Navigation and theme.** The side navigation lists every section, each `collapse` entry, and the evidence
 appendix; the current section is marked as you scroll. Below 1180 px the list sits under the header, and a compact
@@ -149,8 +169,8 @@ until the reader picks a theme, which is remembered; code, diagrams and every co
 its label lights it and the two nodes it joins. A legend entry is a toggle that shows only that kind (press again or
 Escape for all). Every Mermaid diagram and `svg-figure` has a tools row above its top-right corner, always shown:
 zoom (−, the level, +, Fit) and Full screen. Zoom also follows Ctrl/⌘ + wheel or a pinch at the pointer and the
-`+` `−` `0` keys while the tools have focus; a zoomed diagram drags to pan and double-click returns it to its size
-at rest. Zoom redraws the SVG at the new size, so text stays sharp and node links and tips work at every level. Full
+`+` `−` `0` keys while focus is in the figure (its tools or a node); a zoomed diagram drags to pan and double-click
+returns it to its size at rest. Zoom redraws the SVG at the new size, so text stays sharp and node links and tips work at every level. Full
 screen opens the figure (caption, tools, legend) over the page, fitted to the screen; Escape or the button closes it.
 Step through (◂ ▸ or ←/→, Play; All or Escape ends it) walks a sequence diagram message by message, and a flowchart
 or state diagram node by node — the main path, then each failure path, then side inputs — lighting the current node
@@ -159,9 +179,10 @@ edge, green on an `ok` one). The current step stays in view when zoomed and in f
 diagrams draw at their size and no tools show. Any box that scrolls sideways (a diagram frame, a wide table) fades
 at the edge that hides content and shows a "scroll →" cue in its bottom-right corner until its end is reached.
 
-**Lint.** `render.mjs --lint --plan <file> [--source …] [--look …] [--evidence …] [--repo …] [--link …]` parses
-and draws everything as a render would, prints the same `warn:` lines and an `error:` line for each block shown as
-source (a Mermaid or component block that cannot be drawn), writes nothing, and exits 1 when there is an error.
+**Lint.** `render.mjs --lint` with a render's flags, `--out` left out, runs the render and writes nothing: the same
+`warn:` lines, an `error:` line for each block shown as source (a Mermaid or component block that cannot be drawn),
+then `✓ lint clean` or `✗ lint: N errors, M warnings`. It exits 1 when there is an error. Paths are checked only
+against the `--repo`s given, so pass the render's `--repo` and `--link` too.
 
 ## Mermaid — ```` ```mermaid <caption> ````
 
@@ -219,7 +240,9 @@ The body is emitted verbatim. Draw with the kit so the figure follows both theme
 
 ## Components — the body is YAML
 
-`caption:` (optional, every component) is the figure's claim, shown above it.
+`caption:` (optional, every component) is the figure's claim, shown above it; text after the language on the fence
+line (```` ```tree Two files change ````) is the caption too, and with both `caption:` wins and the fence text warns.
+Each field below is required unless marked optional; a `kind:` is always optional.
 
 ### `tree` — files changed
 ```yaml
@@ -260,7 +283,7 @@ fields:
   - name: magic
     size: 4      # required, ≥ 0
     kind: plain  # plain | new | changed | removed | reserved
-    note: …
+    note: …      # optional
 ```
 
 ### `compare` — before / after
@@ -269,8 +292,8 @@ before: Today          # column titles (defaults Before / After)
 after: With --json
 rows:
   - label: stdout      # optional row head
-    before: text lines # a row with only before is removed, only after is added; equal sides read "unchanged"
-    after: one JSON document
+    before: text lines # optional; a row with only before is removed, only after is added; equal sides read "unchanged";
+    after: one JSON document  # optional; a row with neither is not drawn and warns
 ```
 
 ### `matrix` — grid with tinted cells
@@ -279,7 +302,7 @@ corner: Command        # optional top-left label
 columns: [text mode, json mode]
 rows:
   - label: success
-    cells:             # one per column; text, or {text, kind}
+    cells:             # one per column (missing ones drawn empty, extra ones dropped, both warn); text, or {text, kind}
       - "`file: ok` lines"
       - { text: "`{ok:true}`", kind: new }   # plain | same | differs | new | removed | risk | failure | context
 ```
@@ -298,7 +321,7 @@ risks:
 ```yaml
 frames:
   - call: main::parse      # required; a repository path (`src/a.rs::parse`) links like a code span
-    mark: called           # called | added | removed | changed | context
+    mark: called           # optional (default called): called | added | removed | changed | context
     note: one clause       # optional
     calls: [ …frames ]     # optional, nested
 ```
@@ -312,18 +335,18 @@ tiers:
 crossings:                 # optional; from/to name nodes
   - from: main.rs
     to: json.rs
-    label: calls
-    absent: false          # true = this edge must not exist (struck, ×)
-    note: …
+    label: calls           # optional
+    absent: false          # optional; true = this edge must not exist (struck, ×)
+    note: …                # optional
 ```
 
 ### `waves` — dependency waves of slices / MRs
 ```yaml
 items:
-  - title: Add the --json flag   # required, unique; it is the item's name everywhere
-    needs: []              # titles of other items, exactly as written there; waves are computed from these (unknown title or cycle warns)
+  - title: Add the --json flag   # required and unique (a repeated title warns); it is the item's name everywhere
+    needs: []              # optional; titles of other items, exactly as written there; waves are computed from these (unknown title or cycle warns)
     status: backward-compatible   # optional; a status word becomes its badge
-    note: …
+    note: …                # optional
 ```
 
 ### `cards` — decisions
@@ -335,14 +358,14 @@ decisions:
     why: …                                         # optional
     cost: …                                        # optional
     owner: user                                    # optional: user | planner, shown as a pill
-    rejected:                                      # text, or {option, reason}
+    rejected:                                      # optional; text, or {option, reason (optional)}
       - option: "`{file, message}`"
         reason: the subagent loses where to fix
 ```
 
 ### `steps` — short linear chain, one verb per arrow
 ```yaml
-steps:                      # ≥ 2; text, or {node, verb, kind}
+steps:                      # ≥ 2; text, or {node, verb (optional), kind}; kind: plain | new | changed | removed | failure | risk | oneway | accepted | context
   - { node: parse args, verb: validates }
   - { node: run check, verb: prints }
   - { node: JSON on stdout, kind: new }
@@ -356,9 +379,9 @@ summary: one sentence             # optional
 auth: { scheme: bearer token }    # exactly one: { scheme: … } or { open: why it needs none }
 params:                           # optional
   - { name: id, in: path, type: uuid, required: true, note: … }   # in: path | query | header | body
-request: { type: application/json, example: '{ "a": 1 }' }       # optional
+request: { type: application/json, example: '{ "a": 1 }' }       # optional; give a type, an example or both (neither warns)
 responses:                        # ≥ 1; no 4xx or 5xx warns
-  - status: 503                   # 100-599; 2xx green, 3xx grey, 4xx orange, 5xx red
+  - status: 503                   # 100-599; 1xx and 3xx grey, 2xx green, 4xx orange, 5xx red
     meaning: breaker open
     kind: new                     # optional: new | changed | removed
     headers: [Retry-After]        # optional
@@ -379,7 +402,7 @@ rows:                             # one row per distinct behavior
 ```yaml
 ops:                              # in order; one lane per distinct key, first seen first
   - { op: W1, key: page-4 }       # op and key required
-  - { op: R1, key: page-9, kind: failure }   # kind: as steps (plain | new | changed | removed | failure | risk | oneway | accepted | context)
+  - { op: R1, key: page-9, kind: failure }   # kind: as steps
 legend:                           # optional: what each op symbol means
   - { symbol: W, meaning: write }
 ```

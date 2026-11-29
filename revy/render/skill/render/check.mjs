@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Opens a rendered page in the system Chrome at three widths in light and dark, and reports what a reader would see as broken:
-// sideways scrolling, SVG text under 12px, labels that leave their shape or overlap, content cut off by its box, headings
-// that sit on what follows, controls without an accessible name, and in-page links to ids the page lacks. Writes a contact sheet of every view's first screen so an agent can look without scripting a browser;
-// with --full it also writes each view's whole page, in tiles when the page is taller than one Chrome capture allows.
+// Opens a rendered page in the system Chrome at three widths in light and dark, and reports what a reader would see as
+// broken: sideways scrolling, SVG text under 12px, labels that leave their shape or overlap, content cut off by its box,
+// headings that sit on what follows, controls without an accessible name, in-page links to ids the page lacks, prose
+// table cells under 12ch, timeline connectors over their step markers, and inline code without its grey pill. Writes a
+// contact sheet of every view's first screen so an agent can look without scripting a browser; with --full it also
+// writes each view's whole page, in tiles when the page is taller than one Chrome capture allows.
 // Exit codes: 0 clean, 1 problems found, 2 no browser or any other error.
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,7 +33,6 @@ const NO_CHROME = [
 const MIN_TEXT_PX = 12;
 const MIN_HEADING_GAP_PX = 6;
 const VIEW_HEIGHT = 900;
-// Chrome cannot capture more than 16384px in one shot
 // Chrome repeats content in very tall captures; 8000 px tiles stay well inside what it draws faithfully.
 const TILE_MAX_HEIGHT = 8000;
 const FONT_WAIT_MS = 5000;
@@ -39,12 +40,11 @@ const LOAD_TIMEOUT_MS = 15000;
 // ≈1.15 megapixels: the most a model takes in before it scales an image down
 const SHEET = { maxWidth: 1200, maxHeight: 960, pad: 16, gap: 12, label: 22 };
 
-export const WIDTHS = [1440, 1024, 390];
-export const THEMES = ['light', 'dark'];
-export const VIEWS = WIDTHS.flatMap((width) => THEMES.map((theme) => ({ width, theme })));
-export const viewLabel = ({ width, theme }) => `${width} ${theme}`;
+const WIDTHS = [1440, 1024, 390];
+const THEMES = ['light', 'dark'];
+const VIEWS = WIDTHS.flatMap((width) => THEMES.map((theme) => ({ width, theme })));
+const viewLabel = ({ width, theme }) => `${width} ${theme}`;
 
-export class UsageError extends Error {}
 
 /** argv -> { page, sheet, full } with absolute paths; the sheet defaults to `<page dir>/<page name>.sheet.png`. */
 export function parseCli(argv) {
@@ -56,10 +56,10 @@ export function parseCli(argv) {
       options: { sheet: { type: 'string' }, full: { type: 'string' } },
     });
   } catch (e) {
-    throw new UsageError(`${e.message}\n${USAGE}`);
+    throw new Error(`${e.message}\n${USAGE}`);
   }
   const { values, positionals } = parsed;
-  if (positionals.length !== 1) throw new UsageError(`expected exactly one page, got ${positionals.length}\n${USAGE}`);
+  if (positionals.length !== 1) throw new Error(`expected exactly one page, got ${positionals.length}\n${USAGE}`);
   const page = path.resolve(positionals[0]);
   const { dir, name } = path.parse(page);
   return {
@@ -120,8 +120,13 @@ export function mergeProblems(viewResults) {
 }
 
 /** The smallest SVG text size seen in any view, or null when no view has SVG text. */
-export const smallestText = (viewResults) =>
+const smallestText = (viewResults) =>
   viewResults.reduce((min, { smallest }) => (smallest === null || (min !== null && min <= smallest) ? min : smallest), null);
+
+/** The last line a check prints, so a run that printed nothing can never pass for a clean one. */
+export const verdictLine = ({ lines }) => (lines.length
+  ? `✗ check failed: ${lines.length} problem${lines.length === 1 ? '' : 's'}`
+  : '✓ check passed: no problems');
 
 /**
  * Everything the CLI prints after a finished check, and its exit code. `full` is null, or the output dir plus the views
@@ -129,11 +134,6 @@ export const smallestText = (viewResults) =>
  * @param {{ lines: string[], smallest: number | null, sheet: string, full: { dir: string, tiled: { view: { width: number, theme: string }, count: number }[] } | null }} check
  * @returns {{ lines: string[], code: 0 | 1 }}
  */
-/** The last line a check prints, so a run that printed nothing can never pass for a clean one. */
-export const verdictLine = ({ lines }) => (lines.length
-  ? `✗ check failed: ${lines.length} problem${lines.length === 1 ? '' : 's'}`
-  : '✓ check passed: no problems');
-
 export function reportLines({ lines, smallest, sheet, full }) {
   const summary = lines.length
     ? lines
@@ -179,7 +179,7 @@ export function sheetLayout(rows, { maxWidth, maxHeight, pad, gap, label } = SHE
 }
 
 /** The sheet as a page; each cell needs `png` (base64). */
-export const sheetHtml = ({ width, height, label, cells }) => `<!doctype html>
+const sheetHtml = ({ width, height, label, cells }) => `<!doctype html>
 <body style="margin:0;background:#fff">
 <div id="sheet" style="position:relative;width:${width}px;height:${height}px;background:#fff;font:600 13px/18px system-ui,sans-serif;color:#333">
 ${cells.map((c) => `<div style="position:absolute;left:${c.x}px;top:${c.y}px;width:${c.width}px">
@@ -235,12 +235,16 @@ function inspectPage({ minText, headingGap, viewWidth }) {
   const pageOverflow = () => {
     // Mobile emulation widens the layout viewport to fit the content, so innerWidth would hide the overflow: compare with the requested width.
     if (root.scrollWidth <= viewWidth) return [];
-    // an element inside a box that clips or scrolls sideways cannot widen the page, unless it is absolutely positioned
-    // out of that box; a fixed element never widens it
-    const contained = (el) => ancestors(el).some((a) => getComputedStyle(a).overflowX !== 'visible');
+    // An element inside a box that clips or scrolls sideways cannot widen the page. An absolutely positioned one is
+    // clipped only by such a box at or around its containing block (its offset parent), so one placed out of the box
+    // still widens the page; a fixed element never does.
+    const clips = (a) => getComputedStyle(a).overflowX !== 'visible';
+    const contained = (el) => (getComputedStyle(el).position === 'absolute'
+      ? Boolean(el.offsetParent) && el.offsetParent !== body && [el.offsetParent, ...ancestors(el.offsetParent)].some(clips)
+      : ancestors(el).some(clips));
     const pastEdge = [...body.querySelectorAll('*')]
       .filter((el) => !el.parentElement.closest('svg') && visible(el) && getComputedStyle(el).position !== 'fixed')
-      .filter((el) => el.getBoundingClientRect().right > viewWidth + 1 && (getComputedStyle(el).position === 'absolute' || !contained(el)));
+      .filter((el) => el.getBoundingClientRect().right > viewWidth + 1 && !contained(el));
     const widest = (els) => els
       .filter((el) => !els.some((o) => o !== el && o.contains(el)))
       .map((el) => ({ el, width: Math.round(el.getBoundingClientRect().width) }))
@@ -249,7 +253,7 @@ function inspectPage({ minText, headingGap, viewWidth }) {
     const culprits = widest(pastEdge);
     return culprits.length
       ? culprits.map(({ el, width }) => at(el, `page scrolls sideways: ${describe(el)} is ${width}px wide`))
-      : [at(body, `page scrolls sideways: ${describe(body)} is ${root.scrollWidth}px wide`)];
+      : [at(body, `page scrolls sideways: the document is ${root.scrollWidth}px wide`)];
   };
 
   const svgTexts = [...document.querySelectorAll('svg text')]
@@ -267,7 +271,7 @@ function inspectPage({ minText, headingGap, viewWidth }) {
   const smallText = () => [...bySvg].flatMap(([, texts]) => {
     const small = texts.filter((x) => x.px < minText).sort((a, b) => a.px - b.px);
     if (!small.length) return [];
-    const more = small.length > 1 ? ` (+${small.length - 1} more)` : '';
+    const more = small.length > 1 ? ` (+${small.length - 1} more in this drawing)` : '';
     return [at(small[0].t, `SVG text ${quote(small[0].t.textContent)} renders at ${small[0].px}px, under ${minText}px${more}`)];
   });
 
@@ -420,8 +424,15 @@ function inspectPage({ minText, headingGap, viewWidth }) {
       || clean(el.textContent) || el.querySelector('img[alt]:not([alt=""]), svg title')))
     .map((el) => at(el, `${describe(el)} has no accessible name; give it text or an aria-label`));
 
+  const onPage = (fragment) => {
+    try {
+      return Boolean(document.getElementById(decodeURIComponent(fragment)));
+    } catch {
+      return false;
+    }
+  };
   const brokenAnchors = () => [...document.querySelectorAll('a[href^="#"]')]
-    .filter((a) => a.getAttribute('href').length > 1 && !document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))))
+    .filter((a) => a.getAttribute('href').length > 1 && !onPage(a.getAttribute('href').slice(1)))
     .map((a) => at(a, `link ${quote(a.textContent || a.getAttribute('aria-label') || '')} points at ${a.getAttribute('href')}, which is not on the page`));
 
   return {
@@ -502,7 +513,7 @@ export async function checkPage(file, { sheet, full = null, chrome = findChrome(
 
 async function main(argv) {
   const { page, sheet, full } = parseCli(argv);
-  if (!existsSync(page)) throw new UsageError(`no such page: ${page}`);
+  if (!existsSync(page)) throw new Error(`no such page: ${page}`);
   const result = await checkPage(page, { sheet, full });
   const { lines, code } = reportLines(result);
   lines.forEach((line) => console.log(line));

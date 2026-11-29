@@ -6,12 +6,13 @@ import { escapeHtml } from './escape.mjs';
 import { FIGURE_DEFS } from './figure.mjs';
 import { FONT_CSS } from './fonts.mjs';
 import { orderSections, parseLook } from './look.mjs';
-import { createMarkdown, FILE_ICON, LOCAL_DIFFERS, localOnly, plainText, jsonText } from './markdown.mjs';
+import { createMarkdown, fenceLang, FILE_ICON, fileLink, localOnly, plainText, jsonText } from './markdown.mjs';
 import { prepareHighlighter } from './highlight.mjs';
 import { addedPathsOf, classifySpan, pathOfSpan, resolveSpan } from './paths.mjs';
-import { digestOf, foldTails, glossaries, labelParagraphs, snippetNotes, shortColumns } from './blocks.mjs';
-import { anchorGlossary, glossaryTerms, markTokens, termIn, termPattern } from './marks.mjs';
-import { anchorFigures, definedIds, definedPattern } from './refs.mjs';
+import { commentLabels, digestOf, foldTails, glossaries, labelParagraphs, snippetNotes, shortColumns } from './blocks.mjs';
+import { glossaryTerms, markTokens, termIn, termPattern } from './marks.mjs';
+import { aliasHeadingIds, anchorFigures, definedIds, definedPattern } from './refs.mjs';
+import { slug } from './slug.mjs';
 
 const CSS = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
 // The page's only script: theme, navigation, tips and figure interaction, all progressive enhancement. In <head>, so a
@@ -48,7 +49,7 @@ const digest = (body) => {
 
 const sizes = (map) => new Map([...map].map(([word, ids]) => [word, ids.size]));
 
-const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
+const slugify = (title) => slug(title) || 'section';
 
 /** Split block tokens into a preamble and one group per level-0 h2. */
 function splitSections(tokens) {
@@ -67,8 +68,9 @@ function emphasiseSnippets(tokens, snippets) {
   const hit = new Set();
   tokens.forEach((t, i) => {
     if (t.type !== 'inline') return;
-    snippets.filter((s) => t.content.includes(s)).forEach((s) => hit.add(s));
-    if (!snippets.some((s) => t.content.includes(s))) return;
+    const found = snippets.filter((s) => t.content.includes(s));
+    found.forEach((s) => hit.add(s));
+    if (!found.length) return;
     const prev = tokens[i - 1];
     const target = prev.type === 'paragraph_open' && tokens[i - 2]?.type === 'list_item_open' ? tokens[i - 2] : prev;
     target.attrJoin('class', 'emph');
@@ -83,7 +85,10 @@ function componentIo(md, ctx, line) {
   const codeToken = (text) => Object.assign(new Token('code_inline', 'code', 0), { content: text });
   const warnAt = (w) => ctx.warn(w, line);
   return {
-    inline: (text, { inLink = false } = {}) => md.renderInline(text, { ...env, inLink }),
+    // Inside a link, text keeps its words and drops its own links: a link cannot hold another.
+    inline: (text, { inLink = false } = {}) => (inLink
+      ? md.renderInline(text, { ...env, inLink }).replace(/<\/?a\b[^>]*>/g, '')
+      : md.renderInline(text, env)),
     code: (text) => md.renderer.renderInline([codeToken(text)], md.options, env),
     // A component's code value: highlighted as JSON when it parses as JSON or its content type says JSON.
     codeBlock: (text, cls, type) => (jsonText(text) || /json/i.test(type ?? '')
@@ -99,7 +104,7 @@ function componentIo(md, ctx, line) {
       const found = underRoot.kind === 'missing' && inRoot ? classifySpan(inRoot, ctx) : underRoot;
       if (found.kind === 'file') {
         found.warnings.forEach(warnAt);
-        return `<a class="path" href="${escapeHtml(found.href)}" title="${escapeHtml(full)}">${shown}</a>${found.differs ? LOCAL_DIFFERS : ''}`;
+        return fileLink(found, shown, { title: full });
       }
       if (found.kind === 'local') return `<span class="path path-local" title="${escapeHtml(full)}">${shown}${localOnly(ctx, found.rel)}</span>`;
       if (found.kind === 'missing' && ctx.repos.length) warnAt(`tree path not found in any --repo: ${full}`);
@@ -140,8 +145,9 @@ function navLabel({ title, tokens }) {
  *   link?: import('./paths.mjs').LinkBase, evidence?: { name: string, entries: Map<string, import('./evidence.mjs').EvidenceEntry> } }} input
  *   `locate` turns a line of `planText` into the place a warning cites (default `<planName>:<line>`); `link` is `--link`;
  *   `evidence` is the parsed `--evidence` ledger and its file name.
- * @returns {Promise<{ html: string, warnings: string[], errors: string[] }>} `errors`: the warnings about blocks that
- *   could not be drawn and are shown as source.
+ * @returns {Promise<{ html: string, warnings: string[], errors: string[], issues: number }>} `errors`: the warnings about
+ *   blocks that could not be drawn and are shown as source; `issues`: how many problems `warnings` reports (its ledger
+ *   header line is not one).
  */
 export async function renderPlan({ planText, planName, locate = (n) => `${planName}:${n}`, lookJson, repos, link, evidence }) {
   const look = parseLook(lookJson ?? {});
@@ -174,10 +180,10 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
   const parsed = splitFootnotes(md.parse(planText, { ctx: { warn, fact } }));
   const codeNotes = snippetNotes(glossaries(parsed.body, Token), Token);
   codeNotes.warnings.forEach((w) => warn(w.text, w.line));
-  const tokens = shortColumns(labelParagraphs(foldTails(codeNotes.tokens, look.tail, Token)));
+  const tokens = shortColumns(labelParagraphs(commentLabels(foldTails(codeNotes.tokens, look.tail, Token), Token)));
   const { footnotes } = parsed;
   const highlighter = await prepareHighlighter(
-    [...tokens, ...footnotes].filter((t) => t.type === 'fence').map((t) => t.meta?.diff?.lang ?? t.info.trim().split(/\s+/)[0].toLowerCase()),
+    [...tokens, ...footnotes].filter((t) => t.type === 'fence').map((t) => t.meta?.diff?.lang ?? fenceLang(t.info)),
   );
   const cited = citedSpans(evidence?.entries);
   const ctx = { unrenderable, repos, link, citations: [...cited.keys()], evidenceFor: (rel) => cited.get(rel), addedPaths: addedPathsOf(planText), warn, fact, highlighter, componentIo: (line) => componentIo(md, ctx, line) };
@@ -191,7 +197,6 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
     evidence: evidence?.entries,
     linked: (code) => resolveSpan(code, ctx).kind !== 'code',
     missing: (id, line) => warn(`evidence ${id} has no entry in ${evidence.name}; shown as plain text`, line, true),
-    used: new Set(),
     history: link?.remote ?? repos[0]?.git?.remote,
     defined: ids.defined,
     definedMatch: definedPattern(ids.defined),
@@ -254,10 +259,11 @@ export async function renderPlan({ planText, planName, locate = (n) => `${planNa
     const abs = evidence?.dir && path.join(evidence.dir, rel);
     return abs && existsSync(abs) ? pathToFileURL(abs).href : undefined;
   };
-  const appendix = evidenceHtml(evidence, (text, line) => md.renderInline(text, {
+  const appendix = evidenceHtml(evidence, (text, line, runtime) => md.renderInline(text, {
     ctx: { ...ctx, warn: (w) => ledgerWarnings.add(`${w} — ${evidence.name}:${line}`), ledgerFile },
     line,
     ledger: true,
+    runtime,
   }));
   const navItems = [...withEntries, ...(appendix ? [{ id: 'evidence', title: 'Evidence', entries: [] }] : [])];
   const sub = (entries) => (entries.length ? `<ol class="toc-sub">${entries.map((e) => `<li><a href="#${e.id}">${navLabel(e)}</a></li>`).join('')}</ol>` : '');
@@ -292,14 +298,42 @@ ${appendix}${render(footnotes)}</main>
 </body>
 </html>
 `;
-  const page = anchorFigures(anchorGlossary(html, ctx.marks), ctx.marks.anchors.map((a) => a.id));
-  const onPage = new Set([...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
-  ctx.marks.anchors.filter((a) => !onPage.has(a.id)).forEach((a) => warn(`link #${a.id} matches no id on the page`, a.line));
+  const aliased = aliasHeadingIds(anchorFigures(html, ctx.marks.anchors.map((a) => a.id)), ids.headings);
+  aliased.warnings.forEach((w) => warn(w.text, w.line));
+  const { page } = aliased;
+  danglingLinks(page, ctx.marks.anchors).forEach(({ id, line }) => warn(`link #${id} matches no id on the page`, line));
   const ledgerLines = [...ledgerWarnings];
   const grouped = ledgerLines.length
     ? [`evidence: ${ledgerLines.length} warning${ledgerLines.length === 1 ? '' : 's'} about ${evidence.name} itself`, ...ledgerLines.map((w) => `evidence: ${w}`)]
     : [];
-  return { html: page, warnings: [...warnings, ...grouped], errors };
+  return { html: page, warnings: [...warnings, ...grouped], errors, issues: warnings.length + ledgerLines.length };
+}
+
+const counted = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Pure: the line `--lint` ends with, so a lint that printed nothing still says it ran. */
+export const lintSummary = (errors, warnings) => (errors + warnings
+  ? `✗ lint: ${counted(errors, 'error')}, ${counted(warnings, 'warning')}`
+  : '✓ lint clean');
+
+/**
+ * Every in-page link of the rendered page whose id the page lacks, once per id, located at its markdown link when the
+ * document wrote one (figure, diagram and glossary links have no line of their own).
+ * @param {{ id: string, line: number | undefined }[]} anchors the `#id` links met in the markdown
+ * @returns {{ id: string, line: number | undefined }[]}
+ */
+function danglingLinks(page, anchors) {
+  const onPage = new Set([...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  const decoded = (href) => {
+    try {
+      return decodeURIComponent(href);
+    } catch {
+      return href;
+    }
+  };
+  const linked = [...page.matchAll(/<a\s[^>]*?\bhref="#([^"]+)"/g)].map((m) => decoded(m[1]).replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  const missing = [...new Set([...anchors.map((a) => a.id), ...linked])].filter((id) => !onPage.has(id));
+  return missing.map((id) => ({ id, line: anchors.find((a) => a.id === id)?.line }));
 }
 
 /**
@@ -342,22 +376,29 @@ function nodeTarget(ctx, entries, cited) {
   };
 }
 
-/**
- * The evidence ledger as a folded appendix after the last section, one entry per id, each its own link target.
- * @param {{ name: string, entries: Map<string, import('./evidence.mjs').EvidenceEntry> } | undefined} evidence
- * @param {(text: string, line: number) => string} inline
- */
+// A run or a probe names the files it made or read at run time, which no repository holds.
+const RUNTIME_MARKERS = new Set(['runtime', 'probe']);
+
 // A bare citation that is one place (`a.md::Tier table:L18-L22`) is one span, its label's spaces included.
 const PLACE = /^[\w.-]+(?:\/[\w.-]+)*\.\w+(?:::[^`—]*?)?(?::L\d+(?:-L?\d+)?)?$/;
 const asSpan = (citation) => (PLACE.test(citation) ? `\`${citation}\`` : citation);
 
+/**
+ * The evidence ledger as a folded appendix after the last section, one entry per id, each its own link target.
+ * @param {{ name: string, entries: Map<string, import('./evidence.mjs').EvidenceEntry> } | undefined} evidence
+ * @param {(text: string, line: number, runtime: boolean) => string} inline  `runtime`: the entry is a run or a probe
+ */
 function evidenceHtml(evidence, inline) {
   if (!evidence?.entries.size) return '';
-  const items = [...evidence.entries.values()].map((e) => `<li id="ev-${e.id}"><span class="ev-id">${e.id}</span>`
-    + `${e.markers.length ? `<span class="ev-via">${e.markers.map(escapeHtml).join(' + ')}</span>` : ''}`
-    + `${e.citation ? `<span class="ev-cite">${inline(asSpan(e.citation), e.line)}</span>` : ''}`
-    + `<span class="ev-what">${inline(e.what, e.line)}</span>`
-    + `${e.backs ? `<span class="ev-backs"><span class="ev-label">backs</span> ${inline(e.backs, e.line)}</span>` : ''}</li>`);
+  const items = [...evidence.entries.values()].map((e) => {
+    const runtime = e.markers.some((m) => RUNTIME_MARKERS.has(m));
+    const text = (s) => inline(s, e.line, runtime);
+    return `<li id="ev-${e.id}"><span class="ev-id">${e.id}</span>`
+      + `${e.markers.length ? `<span class="ev-via">${e.markers.map(escapeHtml).join(' + ')}</span>` : ''}`
+      + `${e.citation ? `<span class="ev-cite">${text(asSpan(e.citation))}</span>` : ''}`
+      + `<span class="ev-what">${text(e.what)}</span>`
+      + `${e.backs ? `<span class="ev-backs"><span class="ev-label">backs</span> ${text(e.backs)}</span>` : ''}</li>`;
+  });
   const n = items.length;
   return `<details class="section folded evidence" id="evidence"><summary><h2>Evidence</h2><span class="digest">${n} entr${n === 1 ? 'y' : 'ies'} from ${escapeHtml(evidence.name)}</span></summary>\n`
     + `<ol class="evidence-list">\n${items.join('\n')}\n</ol></details>\n`;

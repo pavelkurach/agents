@@ -3,17 +3,27 @@
 (() => {
   const root = document.documentElement;
   const KEY = 'revy-theme';
-  const stored = () => {
+  /** The reader's remembered choice under `key` when it is one of `allowed`; null when absent or storage is blocked. */
+  const remembered = (key, allowed) => {
     try {
-      const t = localStorage.getItem(KEY);
-      return t === 'light' || t === 'dark' ? t : null;
+      const v = localStorage.getItem(key);
+      return allowed.includes(v) ? v : null;
     } catch {
       return null;
     }
   };
-  const initial = stored();
+  const initial = remembered(KEY, ['light', 'dark']);
   if (initial) root.dataset.theme = initial;
-  addEventListener('beforeprint', () => document.querySelectorAll('details:not([open])').forEach((d) => { d.open = true; }));
+  // Print shows everything; the folds the reader had closed close again afterwards.
+  let openedForPrint = [];
+  addEventListener('beforeprint', () => {
+    openedForPrint = [...document.querySelectorAll('details:not([open])')];
+    openedForPrint.forEach((d) => { d.open = true; });
+  });
+  addEventListener('afterprint', () => {
+    openedForPrint.forEach((d) => { d.open = false; });
+    openedForPrint = [];
+  });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** Theme: the system's until the reader picks one, which is remembered. */
@@ -46,12 +56,35 @@
     return { make, paint };
   }
 
+  /** The element a fragment (`#id`, or a link's `#id` href) names; null for none or a malformed escape (`#%zz`). */
+  const byFragment = (fragment) => {
+    try {
+      return fragment.length > 1 ? document.getElementById(decodeURIComponent(fragment.slice(1))) : null;
+    } catch {
+      return null;
+    }
+  };
+  const targetOf = (a) => byFragment(a.getAttribute('href'));
+  /** Every closed disclosure around `el` opened, so it can be seen. */
+  const openAround = (el) => {
+    for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  };
+
   const HEADING = 'h1, h2, h3, h4, h5, h6';
   const words = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+  /** A deep copy of `el` for a popup, its ids dropped so the page keeps each id once. */
+  const bareCopy = (el) => {
+    const copy = el.cloneNode(true);
+    copy.removeAttribute?.('id');
+    copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    return copy;
+  };
+  // A preview line is cut to this many characters.
+  const PREVIEW_CHARS = 180;
   const para = (cls, text) => {
     const p = document.createElement('p');
     p.className = cls;
-    p.textContent = text.length > 180 ? `${text.slice(0, 179)}…` : text;
+    p.textContent = text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS - 1)}…` : text;
     return p;
   };
 
@@ -69,10 +102,7 @@
     if (svg) {
       const thumb = document.createElement('div');
       thumb.className = 'tip-thumb';
-      const copy = svg.cloneNode(true);
-      copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-      copy.removeAttribute('id');
-      thumb.append(copy);
+      thumb.append(bareCopy(svg));
       return [...(head ? [para('tip-title', words(head))] : []), thumb];
     }
     if (!head) {
@@ -101,7 +131,9 @@
       document.body.append(tip);
       return { tip, owner: null, timer: 0 };
     });
-    const levelOf = (el) => (el.closest('.tip') ? 1 : 0);
+    // Two layers: the page's sources open the first, a source inside it the second; one inside the second opens none,
+    // since filling the second would replace the very link being hovered.
+    const levelOf = (el) => (el.closest('#revy-tip-2') ? -1 : el.closest('.tip') ? 1 : 0);
     const hideFrom = (level) => layers.slice(level).forEach((l) => {
       clearTimeout(l.timer);
       if (!l.owner) return;
@@ -114,22 +146,20 @@
       const note = el.dataset.note && document.getElementById(el.dataset.note);
       tip.classList.toggle('tip-note', Boolean(note));
       if (el.dataset.preview !== undefined) {
-        tip.replaceChildren(...previewOf(document.getElementById(decodeURIComponent(el.getAttribute('href').slice(1)))));
+        tip.replaceChildren(...previewOf(targetOf(el)));
         el.setAttribute('aria-describedby', tip.id);
         return;
       }
       // A term or evidence chip shows its definition or ledger entry as written, its code still code; the text tip
       // stands in when the page has no such entry.
-      const entry = el.matches('a.term, a.ev, a.node-term') && document.getElementById(decodeURIComponent(el.getAttribute('href').slice(1)));
+      const entry = el.matches('a.term, a.ev, a.node-term') && targetOf(el);
       // A term whose definition links elsewhere (`[more](#faq)`) points there, so its glossary entry is found by its
       // definition, which is the term's text tip.
       const definition = el.matches('a.term, a.node-term') && [...document.querySelectorAll('dl.glossary dd')]
-        .find((dd) => dd.textContent.replace(/\s+/g, ' ').trim() === el.dataset.tip);
+        .find((dd) => words(dd) === el.dataset.tip);
       const body = (entry && entry.querySelector(':scope > dd')) || definition || (entry && entry.matches('li') ? entry : null);
       if (!note && body) {
-        const copy = body.cloneNode(true);
-        copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-        tip.replaceChildren(...copy.childNodes);
+        tip.replaceChildren(...bareCopy(body).childNodes);
         // A popup holding a link stays open while the pointer moves into it, so the link can be followed.
         tip.classList.toggle('tip-note', Boolean(tip.querySelector('a[href]')));
         el.setAttribute('aria-describedby', tip.id);
@@ -140,13 +170,12 @@
         el.setAttribute('aria-describedby', tip.id);
         return;
       }
-      const copy = note.cloneNode(true);
-      copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-      tip.replaceChildren(...copy.childNodes);
+      tip.replaceChildren(...bareCopy(note).childNodes);
       [el, note].forEach((n) => n.classList.add('is-lit'));
     };
     const show = (el) => {
       const level = levelOf(el);
+      if (level < 0) return;
       const l = layers[level];
       clearTimeout(l.timer);
       if (l.owner === el) return;
@@ -163,9 +192,10 @@
       l.tip.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - h - 8)}px`;
     };
     // Leaving a chunk for its note's tip must not close it, so closing waits a moment for the pointer to arrive.
+    const CLOSE_GRACE_MS = 160;
     const later = (level) => {
       clearTimeout(layers[level].timer);
-      layers[level].timer = setTimeout(() => hideFrom(level), 160);
+      layers[level].timer = setTimeout(() => hideFrom(level), CLOSE_GRACE_MS);
     };
     const keep = (el) => layers.forEach((l) => { if (l.tip.contains(el) || l.owner?.contains(el)) clearTimeout(l.timer); });
     // Outside links open in a new tab that gets no handle on this page.
@@ -177,8 +207,7 @@
     // A diagram node that names a term or code explains itself like the same words in prose; only an explicit link
     // (a Mermaid `click` or anchor) previews where it goes.
     document.querySelectorAll(':is(main, .masthead) a[href^="#"]:not(.ln, .ev, .term, .node-link, .footnote-backref)').forEach((a) => {
-      const id = decodeURIComponent(a.getAttribute('href').slice(1));
-      if (id && document.getElementById(id)) a.dataset.preview = '';
+      if (targetOf(a)) a.dataset.preview = '';
     });
     document.querySelectorAll('a.term[title], a.ev[title], a.ref[title], a.node-link').forEach((el) => {
       const title = el.querySelector(':scope > title');
@@ -212,17 +241,16 @@
   /** A link into a closed disclosure (evidence entry, FAQ entry, folded section) opens it first. */
   function openTargets() {
     const reveal = () => {
-      const id = decodeURIComponent(location.hash.slice(1));
-      const el = id && document.getElementById(id);
+      const el = byFragment(location.hash);
       if (!el) return;
-      for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      openAround(el);
       el.scrollIntoView({ block: 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
     };
     addEventListener('hashchange', reveal);
     document.addEventListener('click', (e) => {
       const a = e.target.closest('a[href^="#"]');
-      const el = a && document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)));
-      if (el) for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      const el = a && targetOf(a);
+      if (el) openAround(el);
     });
     if (location.hash) reveal();
   }
@@ -236,7 +264,7 @@
     }
     toc.querySelector('.toc-title').append(theme.make());
     const links = [...toc.querySelectorAll('a[href^="#"]')];
-    const targets = links.map((a) => document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))));
+    const targets = links.map(targetOf);
     const bar = document.createElement('div');
     bar.className = 'compact-bar';
     bar.innerHTML = '<span class="cb-current"></span><button type="button" class="cb-menu" aria-expanded="false">Sections</button>';
@@ -310,21 +338,15 @@
     const KEY = 'revy-diff-view';
     const WIDE = 900;
     const figs = [...document.querySelectorAll('figure.diff')];
-    const stored = () => {
-      try {
-        const v = localStorage.getItem(KEY);
-        return v === 'split' || v === 'unified' ? v : null;
-      } catch {
-        return null;
-      }
-    };
     const apply = (fig, split) => {
       fig.classList.toggle('is-split', split);
       fig.querySelectorAll('.diff-views button').forEach((b, k) => b.setAttribute('aria-pressed', String((k === 1) === split)));
-      // Note keys point at the lines of the view on show; the side-by-side lines' ids end in `s`.
+      // Note keys point at the lines of the view on show. The side-by-side lines' ids end in `s`, and an unchanged
+      // line's unified id is its head line, so a base note there names its base line on the old side instead.
       document.querySelectorAll(`.snippet-notes[data-snippet="${fig.id}"] a.ln`).forEach((a) => {
-        const href = a.getAttribute('href').replace(/s$/, '');
-        a.setAttribute('href', split ? `${href}s` : href);
+        a.dataset.unified ??= a.getAttribute('href');
+        const base = a.closest('[data-side="base"]')?.dataset.lines.split(/[,-]/)[0];
+        a.setAttribute('href', !split ? a.dataset.unified : base ? `#${fig.id}-B${base}s` : `${a.dataset.unified}s`);
       });
     };
     figs.forEach((fig) => {
@@ -343,12 +365,23 @@
         bar.append(b);
       });
       fig.insertBefore(bar, fig.querySelector('.codeblock'));
-      // The two sides of a pair scroll sideways together, so paired lines stay side by side.
+      // The two sides of a pair scroll sideways together, so paired lines stay side by side. The side scrolled to keeps
+      // its place: the other one, clamped at its own end, must not pull it back when its echoed scroll arrives.
       fig.querySelectorAll('.split-pair').forEach((pair) => {
         const sides = [...pair.children];
-        sides.forEach((a) => a.addEventListener('scroll', () => sides.forEach((b) => { if (b !== a && b.scrollLeft !== a.scrollLeft) b.scrollLeft = a.scrollLeft; }), { passive: true }));
+        const echoes = new Map();
+        sides.forEach((a) => a.addEventListener('scroll', () => {
+          if (echoes.get(a) === a.scrollLeft) {
+            echoes.delete(a);
+            return;
+          }
+          sides.filter((b) => b !== a && b.scrollLeft !== a.scrollLeft).forEach((b) => {
+            b.scrollLeft = a.scrollLeft;
+            echoes.set(b, b.scrollLeft);
+          });
+        }, { passive: true }));
       });
-      const choice = stored();
+      const choice = remembered(KEY, ['split', 'unified']);
       apply(fig, choice ? choice === 'split' : fig.getBoundingClientRect().width >= WIDE);
     });
   }
@@ -406,7 +439,7 @@
         handle.setAttribute('aria-orientation', 'vertical');
         handle.setAttribute('aria-valuemin', String(MIN));
         handle.setAttribute('aria-valuenow', String(Math.round(th.getBoundingClientRect().width)));
-        handle.setAttribute('aria-label', `Resize column ${th.textContent.replace(/\s+/g, ' ').trim()}`);
+        handle.setAttribute('aria-label', `Resize column ${words(th)}`);
         handle.addEventListener('keydown', (e) => {
           if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
           e.preventDefault();
@@ -414,6 +447,7 @@
           save();
         });
         handle.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
           e.preventDefault();
           const startX = e.clientX;
           const start = widths()[k];
@@ -426,7 +460,8 @@
             save();
           };
           handle.addEventListener('pointermove', move);
-          handle.addEventListener('pointerup', up, { once: true });
+          // Capture ends on pointerup and on pointercancel alike, so a cancelled drag lets go of the column too.
+          handle.addEventListener('lostpointercapture', up, { once: true });
         });
         handle.addEventListener('dblclick', () => fit(k));
         th.append(handle);
@@ -481,14 +516,15 @@
     });
   }
 
-  /** A legend entry filters its figure to that kind; pressing it again, or Escape, shows everything. */
+  /** A legend entry filters its figure to that kind; pressing it again, or Escape, shows everything. Its own class, so
+   * tracing a node (`is-lit`) while filtered leaves the filter as it was. */
   function legendFilters() {
     document.querySelectorAll('figure.diagram .legend').forEach((legend) => {
       const svgs = [...legend.closest('figure').querySelectorAll('svg.pele')];
       const items = [...legend.querySelectorAll('li.sem')];
       const reset = () => {
         items.forEach((i) => i.setAttribute('aria-pressed', 'false'));
-        svgs.forEach((s) => { s.classList.remove('is-filtered'); s.querySelectorAll('.is-lit').forEach((e) => e.classList.remove('is-lit')); });
+        svgs.forEach((s) => { s.classList.remove('is-filtered'); s.querySelectorAll('.is-kind').forEach((e) => e.classList.remove('is-kind')); });
       };
       items.forEach((item) => {
         const kind = [...item.classList].find((c) => c.startsWith('sem-')).slice(4);
@@ -503,7 +539,7 @@
           item.setAttribute('aria-pressed', 'true');
           svgs.forEach((s) => {
             s.classList.add('is-filtered');
-            s.querySelectorAll(`:is(.pele-node, .pele-edge, .pele-edge-label, .pele-rect).${kind}`).forEach((e) => e.classList.add('is-lit'));
+            s.querySelectorAll(`:is(.pele-node, .pele-edge, .pele-edge-label, .pele-rect).${kind}`).forEach((e) => e.classList.add('is-kind'));
           });
         };
         item.addEventListener('click', press);
@@ -612,6 +648,8 @@
    * path stays, the rest dims; ◂ ▸ or ←/→ move, Play runs on, Escape or All shows everything again.
    */
   function stepping() {
+    // How long Play shows each step; longer when the reader asks for less motion.
+    const PLAY_STEP_MS = { normal: 1400, reduced: 2200 };
     document.querySelectorAll('figure[data-kind="mermaid-sequence"], figure[data-steps]').forEach((fig) => {
       const svgs = [...fig.querySelectorAll('.diagram-frame > svg.pele')];
       const plans = svgs.map((svg) => (fig.dataset.steps ? walkPlan(svg, JSON.parse(fig.dataset.steps)) : messagePlan(svg)));
@@ -668,7 +706,7 @@
           if (at >= count - 1) { stop(); return; }
           at += 1;
           draw();
-        }, reduced.matches ? 2200 : 1400);
+        }, reduced.matches ? PLAY_STEP_MS.reduced : PLAY_STEP_MS.normal);
       });
       fig.addEventListener('keydown', (e) => {
         if (at < 0) return;
@@ -688,10 +726,17 @@
 
   /**
    * Every drawn diagram zooms: −, the level, +, Fit and Full screen above it; Ctrl/⌘ + wheel or a pinch at the
-   * pointer; + − 0 keys while its tools have focus; drag to pan once it overflows; double-click back to where it
+   * pointer; + − 0 keys while focus is in the figure; drag to pan once it overflows; double-click back to where it
    * opened. Zoom resizes the SVG itself, so text stays vector-sharp and node links and tips keep working.
    */
   function zooming() {
+    // Zoom reaches 4× the fitted size; a level within 1% of the size at rest is the size at rest.
+    const MAX_ZOOM = 4;
+    const SNAP_TO_REST = 0.01;
+    // One wheel notch with Ctrl/⌘ zooms by this factor.
+    const WHEEL_STEP = 1.1;
+    // A press moving less than this is a click, not a pan.
+    const DRAG_THRESHOLD_PX = 4;
     document.querySelectorAll('figure.figure-free > svg').forEach((svg) => {
       const frame = document.createElement('div');
       frame.className = 'free-frame';
@@ -736,8 +781,8 @@
       };
       const apply = (next, cx = frame.clientWidth / 2, cy = frame.clientHeight / 2) => {
         const f = fit();
-        const clamped = Math.min(Math.max(next, Math.min(1, f)), 4 * Math.max(1, f));
-        const target = Math.abs(clamped - 1) < 0.01 ? 1 : clamped;
+        const clamped = Math.min(Math.max(next, Math.min(1, f)), MAX_ZOOM * Math.max(1, f));
+        const target = Math.abs(clamped - 1) < SNAP_TO_REST ? 1 : clamped;
         const ratio = target / scale;
         const x = (frame.scrollLeft + cx) * ratio - cx;
         const y = (frame.scrollTop + cy) * ratio - cy;
@@ -816,7 +861,7 @@
       frame.addEventListener('wheel', (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
-        apply(scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1), ...at(e.clientX, e.clientY));
+        apply(scale * (e.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP), ...at(e.clientX, e.clientY));
       }, { passive: false });
       frame.addEventListener('dblclick', (e) => { if (!e.target.closest('a')) apply(home()); });
       // A double-click resets the zoom; it must not also select the label under it.
@@ -855,7 +900,7 @@
         if (!drag) return;
         const dx = e.clientX - drag.x;
         const dy = e.clientY - drag.y;
-        if (!dragged && Math.hypot(dx, dy) < 4) return;
+        if (!dragged && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
         dragged = true;
         frame.classList.add('is-panning');
         frame.scrollLeft = drag.left - dx;

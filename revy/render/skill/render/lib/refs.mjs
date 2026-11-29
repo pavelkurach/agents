@@ -1,7 +1,9 @@
 // Pure: references in prose that point somewhere else — history refs (`commit <sha>`, `PR #n`, `issue #n`) on the
 // project's forge, and ids the document defines itself (`### F3 — …`, `- **R2** — …`).
+import { slug } from './slug.mjs';
 
-const WORD = '[\\p{L}\\p{N}_]';
+/** A word character in any script, for whole-word patterns. */
+export const WORD = '[\\p{L}\\p{N}_]';
 export const HISTORY = new RegExp(`(?<!${WORD})(?:commit ([0-9a-f]{7,40})|PR #(\\d+)|issue #(\\d+))(?!${WORD})`, 'gu');
 
 /** @typedef {{ kind: 'commit' | 'pr' | 'issue', id: string, text: string }} HistoryRef */
@@ -48,10 +50,12 @@ const BARE_ID = /^[A-Z]{1,3}\d{1,3}$/;
  * Ids the document defines: a heading opening `F3 — ` or a paragraph, list item or table cell opening with a bold id
  * (`**R2**`). Each definition's block gets the id `def-<id>`, and its own id text is marked so it does not link to
  * itself. A second definition of an id is reported and the first kept.
- * @returns {{ defined: Map<string, string>, warnings: { text: string, line: number }[] }} id -> anchor id
+ * @returns {{ defined: Map<string, string>, headings: Map<string, number>, warnings: { text: string, line: number }[] }}
+ *   `defined`: id -> anchor id; `headings`: the ids a heading defines -> its line
  */
 export function definedIds(tokens) {
   const defined = new Map();
+  const headings = new Map();
   const warnings = [];
   tokens.forEach((t, i) => {
     if (t.type !== 'inline' || !t.children?.length) return;
@@ -69,9 +73,37 @@ export function definedIds(tokens) {
     const block = bold && open.type === 'paragraph_open' && tokens[i - 2]?.type === 'list_item_open' ? tokens[i - 2] : open;
     block.attrSet('id', `def-${id}`);
     if (bold) text.meta = { ...text.meta, defines: true };
+    else headings.set(id, line);
     defined.set(id, `def-${id}`);
   });
-  return { defined, warnings };
+  return { defined, headings, warnings };
+}
+
+/**
+ * The page with each heading-defined id also answering to its short anchors, the id in lower case and as written
+ * (`#f1`, `#F1` for `### F1 — …`): an empty anchor before the heading, and links to a short anchor pointed at the
+ * heading itself, so they preview it. A short anchor that is already an id on the page stays that id, reported.
+ * @param {string} page @param {Map<string, number>} headings id -> its heading's line
+ * @returns {{ page: string, warnings: { text: string, line: number }[] }}
+ */
+export function aliasHeadingIds(page, headings) {
+  const ids = new Set([...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  const warnings = [];
+  const target = new Map();
+  let out = page;
+  headings.forEach((line, id) => {
+    const anchor = `def-${id}`;
+    const free = [...new Set([id.toLowerCase(), id])].filter((alias) => {
+      if (!ids.has(alias)) return true;
+      warnings.push({ text: `id ${id} cannot also answer to #${alias}, which is already an id on the page; links to #${alias} go there`, line });
+      return false;
+    });
+    if (!free.length) return;
+    free.forEach((alias) => target.set(alias, anchor));
+    out = out.replace(new RegExp(`<h[2-6] id="${anchor}"`), (open) => `${free.map((alias) => `<span id="${alias}" aria-hidden="true"></span>`).join('')}${open}`);
+  });
+  if (!target.size) return { page: out, warnings };
+  return { page: out.replace(/(<a\s[^>]*?\bhref=")#([^"]+)"/g, (whole, open, id) => (target.has(id) ? `${open}#${target.get(id)}"` : whole)), warnings };
 }
 
 /** One whole-word pattern for the defined ids, or undefined without any. */
@@ -79,7 +111,8 @@ export const definedPattern = (defined) => (defined.size
   ? new RegExp(`(?<!${WORD}|${WORD}-)(${[...defined.keys()].sort((a, b) => b.length - a.length).join('|')})(?!${WORD}|-${WORD})`, 'gu')
   : undefined);
 
-const slug = (s) => s.toLowerCase().replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** A rendered caption's words as a slug, its tags dropped and its entities read as spaces. */
+const captionSlug = (html) => slug(html.replace(/<[^>]*>/g, '').replace(/&[a-zA-Z#0-9]+;/g, ' '));
 
 /**
  * The page with each wanted `fig-<words>` id given to the first figure whose caption opens with those words (whole
@@ -91,7 +124,7 @@ export function anchorFigures(html, wanted) {
   if (!asks.length) return html;
   const placed = new Set();
   return html.replace(/<figure (class="[^"]*"[^>]*>)<figcaption>([^]*?)<\/figcaption>/g, (whole, rest, caption) => {
-    const words = `${slug(caption)}-`;
+    const words = `${captionSlug(caption)}-`;
     const id = asks.find((a) => !placed.has(a) && words.startsWith(`${a.slice(4)}-`));
     if (!id) return whole;
     placed.add(id);

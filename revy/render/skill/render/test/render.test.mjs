@@ -101,6 +101,17 @@ test('Risk: line becomes a risk callout with its text intact', async () => {
   assert.ok(html.includes('<p class="callout callout-risk"><span class="marker-label">Risk:</span> the disk fills.</p>'));
 });
 
+test('a Drift: line is a drift callout', async () => {
+  const { html } = await render('# T\n\nDrift: the docs still name the old flag.\n');
+  assert.ok(html.includes('<p class="callout callout-drift"><span class="marker-label">Drift:</span> the docs still name the old flag.</p>'));
+});
+
+test('a commit ref in a Drift: line keeps its history link', async () => {
+  const root = tempRepo({ files: { 'a.txt': 'a' }, remote: 'git@github.com:acme/w.git' });
+  const { html } = await render('# T\n\nDrift: commit 1a2b3c4 renamed the flag after the plan.\n', { roots: [root] });
+  assert.ok(html.includes('<span class="marker-label">Drift:</span> <a class="ref" href="https://github.com/acme/w/commit/1a2b3c4"'));
+});
+
 test('Mitigation: bullet marks the list item', async () => {
   const { html } = await render('# T\n\n- Mitigation: retry twice.\n');
   assert.ok(html.includes('<li class="callout callout-mitigation">'));

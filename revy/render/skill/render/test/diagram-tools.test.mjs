@@ -269,3 +269,14 @@ test('a state diagram start dot stays out of the tab order, having no words to a
   const page = await open(STATE);
   assert.deepEqual(await page.$$eval('.diagram-frame svg.pele:not(.is-narrow) .pele-node[tabindex]', (ns) => ns.map((n) => n.dataset.id)), ['Pending', 'Sending', 'Done']);
 });
+
+const RISKS = mermaid('flowchart LR\n  A[parse]:::risk --> B[store]:::risk --> C[reply]');
+const opacityOf = (page, id) => page.$eval(`svg.pele .pele-node[data-id="${id}"]`, (n) => getComputedStyle(n).opacity);
+
+test('hovering a node and leaving it keeps the legend filter on its kind', inChrome, async () => {
+  const page = await open(RISKS);
+  await page.click('.legend li.sem-risk');
+  await page.hover('svg.pele .pele-node[data-id="A"]');
+  await page.mouse.move(1, 1);
+  assert.equal(await opacityOf(page, 'B'), '1');
+});

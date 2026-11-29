@@ -2,9 +2,8 @@
 
 Judgement for choosing and drawing figures. Syntax, kinds, and colours live in [components.md](components.md).
 
-Visuals, colour and interactivity: if it helps understanding, use it. Any figure, meaningful colour or interaction
-that makes the content easier to understand is used, and nothing is held back for minimalism; the only test is
-whether it helps understanding.
+Visuals, colour and interactivity: any figure, meaningful colour or interaction that makes the content easier to
+understand is used, as many as help; the only test is whether it helps understanding.
 
 ## Choose the form
 
@@ -97,6 +96,6 @@ real geometry, and then:
 ## Mermaid pitfalls
 
 - Quote labels holding `( ) : # % [ {`: `A["f(x): y"]`. A node id `end` breaks flowcharts.
-- Layout follows declaration order: reorder, change direction, or split — invisible edges make it worse.
+- Layout follows declaration order: reorder, change direction, or split the diagram to fix it.
 - Connect edges to nodes inside a `subgraph`, not to the subgraph.
 - Raw colours ignore dark mode; use the kind classes.

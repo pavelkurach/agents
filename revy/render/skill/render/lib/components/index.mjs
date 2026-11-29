@@ -20,11 +20,14 @@ export const COMPONENT_LANGS = new Set(COMPONENTS.keys());
  * @param {string} source YAML body
  * @param {number} firstLine plan line of the body's first line
  * @param {{ inline:(text:string, opts?:{inLink?:boolean})=>string, code:(text:string)=>string,
+ *   codeBlock:(text:string, cls:string, type?:string)=>string,
  *   fact:(word:string, ids?:string[], from?:"text"|"component")=>void,
- *   file:(path:string, status:string, label:string)=>string }} io
+ *   file:(path:string, status:string, label:string, inRoot?:string)=>string }} io  the page, as `componentIo` in plan.mjs
+ *   builds it; components also get `id` (a prefix unique to this block), `esc` and `warn`
+ * @param {string} [fenceCaption] text after the language on the fence line, the caption when `caption:` is absent
  * @returns {{ html:string, warnings:{text:string, line:number}[] }}
  */
-export function renderComponent(lang, source, firstLine, io) {
+export function renderComponent(lang, source, firstLine, io, fenceCaption = '') {
   const component = COMPONENTS.get(lang);
   const { value, warnings } = parseComponent(lang, source, component.spec, firstLine);
   if (!value) {
@@ -34,9 +37,11 @@ export function renderComponent(lang, source, firstLine, io) {
     };
   }
   const late = [];
-  const h = { ...io, esc: escapeHtml, warn: (text, line) => late.push({ text: `${lang}: ${text}`, line }) };
+  const h = { ...io, id: `${lang}-${firstLine}`, esc: escapeHtml, warn: (text, line) => late.push({ text: `${lang}: ${text}`, line }) };
   const body = component.render(value, h);
-  const caption = value.caption ? `<figcaption>${io.inline(value.caption)}</figcaption>` : '';
+  if (value.caption && fenceCaption) h.warn(`fence-line text "${fenceCaption}" is not drawn, because \`caption:\` is set; keep one caption`, firstLine - 1);
+  const text = value.caption ?? (fenceCaption || undefined);
+  const caption = text ? `<figcaption>${io.inline(text)}</figcaption>` : '';
   return {
     html: `<figure class="figure comp comp-${lang}${component.wide ? ' wide' : ''}">${caption}${body}</figure>`,
     warnings: [...warnings, ...late],

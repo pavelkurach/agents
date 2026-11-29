@@ -646,6 +646,24 @@ Total: 6 new, 1 changed, 2 existing.
 | Tests | affected | 6 new, 1 changed test |
 | Security | n/a | no new credentials leave the API |
 
+## Review comments
+
+issue (blocking): `with_retry` retries a `Rejected` upload, so a bad request costs three store calls.
+
+- issue (non-blocking): the breaker log line drops the attempt number.
+- suggestion: name the limit `max_attempts`, as `config.toml` does.
+- question: does the web client read `Retry-After` in seconds or as a date?
+- nitpick: `UploadError::BadHeader` reads better as `UnknownHeader`.
+- todo: add the 502 case to the route test.
+- chore: bump the store client once the retry lands.
+- note: the legacy path is gone after this change.
+- thought: a jittered delay would spread retries across clients.
+
+| Comment | Where |
+|---|---|
+| issue (if-minor, non-blocking): the delay doubles past the budget on the third try | `service/src/upload/retry.rs` |
+| question (non-blocking): is one mutex per process enough under load? | `service/src/upload/breaker.rs` |
+
 ## Start here
 
 Open `service/src/upload/error.rs` and add the `UploadError` enum with `Rejected`, `Exhausted` and `BadHeader`; `cargo test -p blob-service types` is the first check.

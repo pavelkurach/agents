@@ -8,31 +8,32 @@ export const LINE = Symbol('line');
 /** Field types. Each `check(node, at)` returns a value, `undefined` (absent optional), or INVALID after warning. */
 export const t = {
   /** Text; a YAML number or boolean in a text field is its literal text. */
-  text: (opts = {}) => ({ ...opts, describe: 'text', check: (node, at) => {
+  text: (opts = {}) => ({ ...opts, check: (node, at) => {
     if (!isScalar(node) || node.value === null || typeof node.value === 'object') return at.fail('must be text');
     const s = String(node.source ?? node.value).trim();
     return s ? s : at.fail('must not be empty');
   } }),
-  num: (opts = {}) => ({ ...opts, describe: 'number', check: (node, at) => {
-    if (!isScalar(node) || typeof node.value !== 'number' || !Number.isFinite(node.value)) return at.fail('must be a number');
+  num: (opts = {}) => ({ ...opts, check: (node, at) => {
+    if (!isScalar(node) || typeof node.value !== 'number') return at.fail('must be a number');
+    if (!Number.isFinite(node.value)) return at.fail('must be a finite number');
     if (opts.integer && !Number.isInteger(node.value)) return at.fail('must be a whole number');
     if (opts.min !== undefined && node.value < opts.min) return at.fail(`must be ≥ ${opts.min}`);
     if (opts.max !== undefined && node.value > opts.max) return at.fail(`must be ≤ ${opts.max}`);
     return node.value;
   } }),
-  bool: (opts = {}) => ({ ...opts, describe: 'true or false', check: (node, at) =>
+  bool: (opts = {}) => ({ ...opts, check: (node, at) =>
     (isScalar(node) && typeof node.value === 'boolean' ? node.value : at.fail('must be true or false')) }),
-  oneOf: (values, opts = {}) => ({ ...opts, describe: values.join(' | '), check: (node, at) => {
+  oneOf: (values, opts = {}) => ({ ...opts, check: (node, at) => {
     const v = isScalar(node) ? String(node.value) : undefined;
     return values.includes(v) ? v : at.fail(`${isScalar(node) ? `"${node.value}"` : 'value'} is not one of ${values.join(', ')}`);
   } }),
-  list: (item, opts = {}) => ({ ...opts, describe: `list of ${item.describe}`, check: (node, at) => {
+  list: (item, opts = {}) => ({ ...opts, check: (node, at) => {
     if (!isSeq(node)) return at.fail('must be a list');
     const items = node.items.map((n, i) => item.check(n, at.child(`[${i}]`, n))).filter((v) => v !== INVALID);
     const min = opts.min ?? 1;
     return items.length >= min ? items : at.fail(`needs at least ${min} valid item${min === 1 ? '' : 's'}`);
   } }),
-  map: (fields) => ({ describe: 'mapping', fields, check: (node, at) => {
+  map: (fields) => ({ check: (node, at) => {
     if (!isMap(node)) return at.fail(`must be a mapping with ${Object.keys(fields).join(', ')}`);
     const given = new Map(node.items.map((p) => [String(isScalar(p.key) ? p.key.value : p.key), p]));
     [...given].filter(([k]) => !(k in fields)).forEach(([k, p]) =>
@@ -60,7 +61,7 @@ export const t = {
     return ok ? Object.freeze(out) : INVALID;
   } }),
   /** A mapping with exactly one of `fields`; normalised to `{ kind: <the key given>, value }`. */
-  exactlyOne: (fields) => ({ describe: `one of ${Object.keys(fields).join(', ')}`, check: (node, at) => {
+  exactlyOne: (fields) => ({ check: (node, at) => {
     const keys = Object.keys(fields);
     const fail = () => at.fail(`give exactly one of ${keys.join(', ')}`);
     if (!isMap(node) || node.items.length !== 1) return fail();
@@ -73,7 +74,7 @@ export const t = {
   /** Text written plainly, or a mapping with more fields; normalised to the mapping with `key` holding the text. */
   textOr: (key, fields) => {
     const asMap = t.map(fields);
-    return { describe: `text or mapping`, check: (node, at) => {
+    return { check: (node, at) => {
       if (isMap(node)) return asMap.check(node, at);
       const s = t.text().check(node, at);
       if (s === INVALID) return s;

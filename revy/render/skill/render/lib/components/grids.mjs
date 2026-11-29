@@ -1,8 +1,6 @@
 // Grid-shaped components: before/after compare, matrix, likelihood × impact risk map.
-import { caption, glyph, kindClass } from './kinds.mjs';
+import { caption, glyph, kindClass, scrollTable } from './kinds.mjs';
 import { LINE, t } from './schema.mjs';
-
-const scrollTable = (cls, inner) => `<div class="scroll table-wrap ${cls}-wrap"><table class="${cls}">${inner}</table></div>`;
 
 // --- compare --------------------------------------------------------------------------------------------
 
@@ -22,14 +20,14 @@ export const compare = {
     rows: t.list(t.map({ label: t.text({ optional: true }), before: t.text({ optional: true }), after: t.text({ optional: true }) })),
   }),
   render({ before, after, rows }, h) {
-    rows.filter((r) => !r.before && !r.after).forEach((r) => h.warn('a row needs before, after, or both', r[LINE]));
+    rows.filter((r) => !r.before && !r.after).forEach((r) => h.warn('a row with neither before nor after is not drawn; give it one or both', r[LINE]));
     const kept = rows.filter((r) => r.before || r.after);
     const labelled = kept.some((r) => r.label);
     const none = '<span class="cmp-none">none</span>';
     const tr = (r) => {
       const kind = compareKind(r);
       const head = labelled ? `<th scope="row">${r.label ? h.inline(r.label) : ''}</th>` : '';
-      if (kind === 'same') return `<tr class="cmp-same">${head}<td colspan="2"><span class="glyph" aria-hidden="true">=</span>${h.inline(r.before)} <span class="kword">unchanged</span></td></tr>`;
+      if (kind === 'same') return `<tr class="cmp-same">${head}<td colspan="2">${glyph('same')}${h.inline(r.before)} <span class="kword">unchanged</span></td></tr>`;
       const left = r.before ? `${glyph('removed')}<span class="cmp-text">${h.inline(r.before)}</span>` : none;
       const right = r.after ? `${glyph('added')}<span class="cmp-text">${h.inline(r.after)}</span>` : `${none} <span class="kword">removed</span>`;
       return `<tr class="cmp-${kind}">${head}<td class="cmp-before">${left}</td><td class="cmp-after">${right}</td></tr>`;
@@ -57,9 +55,9 @@ export const matrix = {
   }),
   render({ corner, columns, rows }, h) {
     rows.filter((r) => r.cells.length !== columns.length).forEach((r) =>
-      h.warn(`row "${r.label}" has ${r.cells.length} cells for ${columns.length} columns`, r[LINE]));
+      h.warn(`row "${r.label}" has ${r.cells.length} cell${r.cells.length === 1 ? '' : 's'} for ${columns.length} columns; ${r.cells.length < columns.length ? 'the missing ones are drawn empty' : 'the extra ones are not drawn'}`, r[LINE]));
     const cell = (c) => (c
-      ? `<td class="mx-cell ${kindClass(c.kind)} mx-${c.kind}">${c.kind === 'plain' ? '' : glyph(c.kind)}${h.inline(c.text)}</td>`
+      ? `<td class="mx-cell ${kindClass(c.kind)} mx-${c.kind}">${glyph(c.kind)}${h.inline(c.text)}</td>`
       : '<td class="mx-cell mx-empty"></td>');
     const body = rows.map((r) => `<tr><th scope="row">${h.inline(r.label)}</th>${columns.map((_, i) => cell(r.cells[i])).join('')}</tr>`).join('');
     return scrollTable('matrix', `<thead><tr><th scope="col">${corner ? h.inline(corner) : ''}</th>${columns.map((c) => `<th scope="col">${h.inline(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>`);

@@ -18,8 +18,9 @@ import { prFilesUrl } from './refs.mjs';
 /**
  * What every render pass carries. `line` locates text that has no source map of its own (component fields);
  * `inComponent` drops the "new file" chip a component's kind already states; `inLink` renders paths unlinked,
- * because a link cannot hold another link.
- * @typedef {{ ctx: object, line?: number, inComponent?: boolean, inLink?: boolean }} Env
+ * because a link cannot hold another link; `runtime` marks a ledger entry from a run or probe, whose unresolved paths
+ * are code.
+ * @typedef {{ ctx: object, line?: number, inComponent?: boolean, inLink?: boolean, runtime?: boolean }} Env
  */
 
 const PLAIN_LANGS = new Set(['text', 'txt', 'plain', 'plaintext']);
@@ -34,6 +35,23 @@ export function localOnly(ctx, rel) {
   return id ? `<a class="chip chip-local" href="#ev-${id}">local only</a>` : LOCAL_ONLY;
 }
 export const LOCAL_DIFFERS = '<span class="chip chip-differs">local differs</span>';
+// A folder: the file on the reader's own disk, apart from the file icon of the path itself.
+const OPEN_ICON = '<svg class="oicon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25h4.5l1.5 1.5h6.5v7h-12.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+
+/** The small link beside a path that opens the file in the reader's checkout; '' without one. */
+export const localOpener = (local) => (local
+  ? `<a class="path-open" href="${escapeHtml(local.href)}" aria-label="open local file" title="${escapeHtml(local.title)}">${OPEN_ICON}</a>`
+  : '');
+
+/**
+ * A path that resolves in a --repo, as its link (to the forge, or else the local file with its absolute path as the
+ * title), then the local opener and the `local differs` marker it has.
+ * @param {{ href: string, title?: string, local?: { href: string, title: string }, differs?: boolean }} found
+ */
+export function fileLink(found, inner, { cls = 'path', title = found.title } = {}) {
+  return `<a class="${cls}" href="${escapeHtml(found.href)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${inner}</a>`
+    + `${localOpener(found.local)}${found.differs ? LOCAL_DIFFERS : ''}`;
+}
 
 const lineOf = (token) => (token.meta?.line ?? (token.map ? token.map[0] + 1 : undefined));
 
@@ -166,18 +184,20 @@ function autocode(children, mk) {
   });
 }
 
+/** Code text escaped, a long identifier or path free to break after `::` or `/`, never inside a name. */
+const breakable = (code) => escapeHtml(code).replace(/(::|\/)(?=.)/g, '$1<wbr>');
+
 /** @param {Env} env */
 function renderCodeInline(tokens, idx, _opts, env) {
   const tok = tokens[idx];
-  // A long identifier or path may break after `::` or `/`, never inside a name.
-  const text = escapeHtml(tok.content).replace(/(::|\/)(?=.)/g, '$1<wbr>');
+  const text = breakable(tok.content);
   if (tok.meta?.inLink || env.inLink) return `<code class="code">${text}</code>`;
   const result = resolveSpan(tok.content, env.ctx);
   const where = lineOf(tok) ?? env.line;
   switch (result.kind) {
     case 'file':
       result.warnings.forEach((w) => env.ctx.warn(w, where));
-      return `<a class="path" href="${escapeHtml(result.href)}">${FILE_ICON}<code>${text}</code></a>${result.differs ? LOCAL_DIFFERS : ''}`;
+      return fileLink(result, `${FILE_ICON}<code>${text}</code>`);
     case 'local':
       return `<span class="path path-local">${FILE_ICON}<code>${text}</code>${localOnly(env.ctx, result.rel)}</span>`;
     case 'new':
@@ -186,6 +206,8 @@ function renderCodeInline(tokens, idx, _opts, env) {
       const rel = pathOfSpan(tok.content);
       const beside = env.ctx.ledgerFile?.(rel);
       if (beside) return `<a class="path path-local" href="${escapeHtml(beside)}">${FILE_ICON}<code>${text}</code></a>${LOCAL_ONLY}`;
+      // A file a run or probe made exists only where it ran: it is code, not a missing path.
+      if (env.runtime) return `<code class="code">${text}</code>`;
       // A ledger's scratch files are its own working notes; one that is gone is not a fault in the document.
       if (!(env.ctx.ledgerFile && rel.startsWith('scratch/'))) result.warnings.forEach((w) => env.ctx.warn(w, where, true));
       return `<span class="path path-nolink">${FILE_ICON}<code>${text}</code></span>`;
@@ -223,10 +245,10 @@ function renderImage(tokens, idx, opts, env, self) {
   return `<a class="image-link" href="${escapeHtml(src)}">${escapeHtml(alt || src)}</a>`;
 }
 
-const infoOf = (tok) => {
-  const [lang = '', ...rest] = tok.info.trim().split(/\s+/);
-  return { lang: lang.toLowerCase(), caption: rest.join(' ').replace(/^(["'])(.*)\1$/, '$2') };
-};
+/** A fence's language: the first word of its info, lower-cased. */
+export const fenceLang = (info) => info.trim().split(/\s+/)[0].toLowerCase();
+
+const infoOf = (tok) => ({ lang: fenceLang(tok.info), caption: tok.info.trim().split(/\s+/).slice(1).join(' ').replace(/^(["'])(.*)\1$/, '$2') });
 
 /** @param {Env} env */
 function renderFence(tokens, idx, _opts, env) {
@@ -242,7 +264,7 @@ function renderFence(tokens, idx, _opts, env) {
     return `<figure class="figure figure-free wide">${cap}${lang === 'svg-figure' ? sizeFigure(tok.content) : tok.content}</figure>\n`;
   }
   if (COMPONENT_LANGS.has(lang)) {
-    const { html, warnings } = renderComponent(lang, tok.content, body, ctx.componentIo(body));
+    const { html, warnings } = renderComponent(lang, tok.content, body, ctx.componentIo(body), caption);
     report(warnings);
     return `${html}\n`;
   }
@@ -301,6 +323,9 @@ function wrapChunks(lines, chunks) {
   }).join('\n');
 }
 
+/** The gutter sign of a diff row. */
+const DIFF_SIGN = { add: '+', del: '−', context: ' ' };
+
 /**
  * A located diff: each hunk header a row, each code line highlighted in the language of its path with its base and
  * head numbers and its sign in the gutter, the rows of each chunk wrapped as one group described by its note, and the
@@ -318,7 +343,6 @@ function diffFigure({ id, at, diff, lang, chunks }, env, where) {
   const texts = known ? inner.split('\n').map((l) => l.replace(/^<span class="line">|<\/span>$/g, '')) : code.map((r) => escapeHtml(r.text));
   const width = String(Math.max(...code.map((r) => Math.max(r.base ?? 0, r.head ?? 0)))).length;
   const pad = (n) => String(n ?? '').padStart(width);
-  const SIGN = { add: '+', del: '−', context: ' ' };
   let k = 0;
   const rows = diff.rows.map((r) => {
     if (r.kind === 'hunk') return `<span class="line diff-hunk">${escapeHtml(r.text)}</span>`;
@@ -326,11 +350,12 @@ function diffFigure({ id, at, diff, lang, chunks }, env, where) {
     const nums = `${r.head === undefined ? '' : ` data-line="${r.head}"`}${r.base === undefined ? '' : ` data-base="${r.base}"`}`;
     const text = texts[k];
     k += 1;
-    return `<span class="${cls}" id="${diffRowId(id, r)}"${nums} data-gutter="${pad(r.base)} ${pad(r.head)} ${SIGN[r.kind]}">${text}</span>`;
+    return `<span class="${cls}" id="${diffRowId(id, r)}"${nums} data-gutter="${pad(r.base)} ${pad(r.head)} ${DIFF_SIGN[r.kind]}">${text}</span>`;
   });
   const remote = ctx.marks?.history;
+  const inRepo = at.pr && remote ? classifySpan(at.rel, ctx) : undefined;
   const cite = at.pr && remote
-    ? `<a class="path cite" href="${escapeHtml(prFilesUrl(remote, at.pr))}">${shownPath(at.span)}</a>`
+    ? `<a class="path cite" href="${escapeHtml(prFilesUrl(remote, at.pr))}">${shownPath(at.span)}</a>${localOpener(inRepo.kind === 'file' ? inRepo.local : undefined)}`
     : citation(at, env, where);
   const caption = [cite, at.rest && ctx.componentIo(where).inline(at.rest)].filter(Boolean).join(' ');
   const label = `<span class="lang">${escapeHtml(known ? lang : 'diff')}</span>`;
@@ -346,7 +371,6 @@ function diffFigure({ id, at, diff, lang, chunks }, env, where) {
  * Its lines' ids end in `s` so the unified view's stay unique.
  */
 function splitView(id, diff, textOf, chunks, pad, pre) {
-  const SIGN = { add: '+', del: '−', context: ' ' };
   const side = (pairs, key, num) => {
     const rows = pairs.map((p) => p[key]);
     const lines = rows.map((i) => {
@@ -355,7 +379,7 @@ function splitView(id, diff, textOf, chunks, pad, pre) {
       const n = r[num];
       const cls = r.kind === 'context' ? 'line' : `line diff-${r.kind}`;
       const ref = num === 'base' ? `${id}-B${n}s` : `${id}-L${n}s`;
-      return `<span class="${cls}" id="${ref}" data-${num === 'base' ? 'base' : 'line'}="${n}" data-gutter="${pad(n)} ${SIGN[r.kind]}">${textOf.get(i)}</span>`;
+      return `<span class="${cls}" id="${ref}" data-${num === 'base' ? 'base' : 'line'}="${n}" data-gutter="${pad(n)} ${DIFF_SIGN[r.kind]}">${textOf.get(i)}</span>`;
     });
     const at = (row) => rows.findIndex((i) => i !== undefined && i >= row);
     const last = (row) => rows.findLastIndex((i) => i !== undefined && i <= row);
@@ -368,7 +392,7 @@ function splitView(id, diff, textOf, chunks, pad, pre) {
     + `<div class="split-side split-head">${pre}<code>${side(pairs, 'right', 'head')}</code></pre></div></div>`).join('');
 }
 
-const shownPath = (span) => `${FILE_ICON}<code>${escapeHtml(span).replace(/(::|\/)(?=.)/g, '$1<wbr>')}</code>`;
+const shownPath = (span) => `${FILE_ICON}<code>${breakable(span)}</code>`;
 
 /** @param {Env} env */
 function citation({ span, rel, start, end }, env, where) {
@@ -377,9 +401,9 @@ function citation({ span, rel, start, end }, env, where) {
   switch (found.kind) {
     case 'file':
       found.warnings.forEach((w) => env.ctx.warn(w, where));
-      return `<a class="path cite" href="${escapeHtml(found.href)}">${shown}</a>${found.differs ? LOCAL_DIFFERS : ''}`;
+      return fileLink(found, shown, { cls: 'path cite' });
     case 'local':
-      return `<span class="path cite path-local">${shown}${LOCAL_ONLY}</span>`;
+      return `<span class="path cite path-local">${shown}${localOnly(env.ctx, found.rel)}</span>`;
     case 'missing':
       found.warnings.forEach((w) => env.ctx.warn(w, where, true));
       return `<span class="path cite path-nolink">${shown}</span>`;

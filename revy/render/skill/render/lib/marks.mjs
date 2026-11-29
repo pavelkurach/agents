@@ -3,35 +3,44 @@
 // defines links to their definition. All are plain links without the page script.
 import { escapeHtml } from './escape.mjs';
 import { plainText } from './markdown.mjs';
-import { HISTORY, historyRef, historyUrl, ledgerMentions } from './refs.mjs';
+import { HISTORY, historyRef, historyUrl, ledgerMentions, WORD } from './refs.mjs';
+import { slug } from './slug.mjs';
 
 /**
  * @typedef {{ variants: string[], def: string, href: string, id: string, anchor: { content: string }, definition: object }} Term
- *   `anchor` is the glossary entry's opening token (the entry gets its id only when something links to it);
+ *   `anchor` is the glossary entry's opening token, which takes the entry's id;
  *   `definition` is its definition's inline token, where the term itself is not linked.
  * @typedef {import('./evidence.mjs').EvidenceEntry} EvidenceEntry
  * @typedef {{ terms: Term[], match: RegExp | undefined, evidence: Map<string, EvidenceEntry> | undefined,
- *   linked: (code: string) => boolean, missing: (id: string, line: number | undefined) => void, used: Set<Term>,
+ *   linked: (code: string) => boolean, missing: (id: string, line: number | undefined) => void,
  *   history?: { kind: 'github' | 'gitlab' | 'bitbucket', host: string, project: string }, defined?: Map<string, string>,
  *   definedMatch?: RegExp, anchors?: { id: string, line: number | undefined }[] }} Marks
  *   `history`: the forge history refs link to; `defined`: ids the document defines -> their anchor; `anchors`: every
  *   `#id` link met, for checking once the page is rendered.
  */
 
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'term';
 const oneLine = (s) => s.replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim();
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const EVIDENCE_ID = /\bE\d+\b/g;
-const WORD = '[\\p{L}\\p{N}_]';
 
-/** Glossary entries of `glossaries()` output, one per definition-list row; a term "a, b" names two variants. */
+/**
+ * Glossary entries of `glossaries()` output, one per definition-list row; a term "a, b" names two variants. Each entry
+ * has its own id, `g-` and the term's slug (`Role::of` -> `g-role-of`), numbered when two terms share a slug.
+ */
 export function glossaryTerms(tokens) {
+  const taken = new Set();
+  const uniqueId = (base) => {
+    let id = base;
+    for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+    taken.add(id);
+    return id;
+  };
   return tokens.flatMap((t, i) => {
     if (t.meta?.glossary !== 'term') return [];
     const def = tokens[i + 2];
     const term = plainText(t).trim();
     const link = (def.children ?? []).find((c) => c.type === 'link_open' && c.attrGet('href')?.startsWith('#'));
-    const id = `g-${slug(term)}`;
+    const id = uniqueId(`g-${slug(term) || 'term'}`);
     return [{
       variants: term.split(/\s*,\s*/).filter(Boolean),
       def: oneLine(plainText(def)),
@@ -64,10 +73,7 @@ export function termIn(marks, text, exact) {
   return m ? termOf(marks, m[0]) : undefined;
 }
 
-const termLink = (marks, term, inner) => {
-  marks.used.add(term);
-  return `<a class="term" href="${escapeHtml(term.href)}" title="${escapeHtml(term.def)}">${inner}</a>`;
-};
+const termLink = (term, inner) => `<a class="term" href="${escapeHtml(term.href)}" title="${escapeHtml(term.def)}">${inner}</a>`;
 
 /** A chip for an evidence id, or undefined (and a report) when the ledger has no such entry. */
 function chip(marks, id, line) {
@@ -128,7 +134,7 @@ export function markChildren(children, marks, mk, { terms = true } = {}) {
     terms && marks.definedMatch && [marks.definedMatch, (id) => `<a class="xref" href="#${marks.defined.get(id)}">${id}</a>`],
     withTerms && [marks.match, (word) => {
       const term = termOf(marks, word);
-      return term ? termLink(marks, term, escapeHtml(word)) : undefined;
+      return term ? termLink(term, escapeHtml(word)) : undefined;
     }],
   ].filter(Boolean);
   return children.flatMap((c) => {
@@ -141,7 +147,7 @@ export function markChildren(children, marks, mk, { terms = true } = {}) {
     if (c.type === 'code_inline' && withTerms && !marks.linked(c.content)) {
       const term = termOf(marks, c.content);
       if (!term) return [c];
-      const [open, close] = termLink(marks, term, '\u0000').split('\u0000');
+      const [open, close] = termLink(term, '\u0000').split('\u0000');
       return [mk('html_inline', open), Object.assign(c, { meta: { ...c.meta, inLink: true } }), mk('html_inline', close)];
     }
     if (c.type !== 'text' || c.meta?.defines) return [c];
@@ -156,7 +162,7 @@ export function markChildren(children, marks, mk, { terms = true } = {}) {
 
 /**
  * Every inline of the document marked: headings get chips but no terms, and a glossary's own terms get neither.
- * Each glossary entry's opening tag becomes a placeholder that `anchorGlossary` resolves once the page is rendered.
+ * Each glossary entry's opening tag takes the entry's id.
  */
 export function markTokens(tokens, marks, Token) {
   const mk = (type, content, meta) => Object.assign(new Token(type, type === 'code_inline' ? 'code' : '', 0), { content, meta });
@@ -167,12 +173,6 @@ export function markTokens(tokens, marks, Token) {
     t.children = markChildren(t.children ?? [], scoped, mk, { terms: tokens[i - 1]?.type !== 'heading_open' });
   });
   marks.terms.forEach((term) => {
-    term.anchor.content = term.anchor.content.replace('<div>', `\u0001${term.id}\u0001<div>`);
+    term.anchor.content = term.anchor.content.replace('<div>', `<div id="${term.id}">`);
   });
-}
-
-/** Rendered page with each glossary entry that something links to given its id; the others stay bare. */
-export function anchorGlossary(html, marks) {
-  const used = new Set([...marks.used].map((t) => t.id));
-  return html.replace(/\u0001([^\u0001]+)\u0001<div>/g, (_, id) => (used.has(id) ? `<div id="${id}">` : '<div>'));
 }

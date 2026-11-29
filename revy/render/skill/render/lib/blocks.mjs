@@ -4,8 +4,9 @@ import { escapeHtml } from './escape.mjs';
 import { COMPONENT_LANGS } from './components/index.mjs';
 import { DIAGRAM_LANGS } from './diagram.mjs';
 import { FIGURE_LANGS } from './figure.mjs';
-import { plainText } from './markdown.mjs';
+import { fenceLang, plainText } from './markdown.mjs';
 import { isHunked, parseDiff, rowOf, spanText } from './diff.mjs';
+import { labelOf } from './markers.mjs';
 import { diffLocationOf, locationOf } from './paths.mjs';
 
 const LIST_OPEN = new Set(['bullet_list_open', 'ordered_list_open']);
@@ -32,14 +33,23 @@ function labelledGlossary(tokens, open) {
   return close?.type === 'paragraph_close' && /glossary/i.test(inline.content) && /:\s*$/.test(inline.content);
 }
 
-/** The entries of a flat list whose every item is one `term: definition` paragraph; undefined otherwise. */
-function glossaryEntries(tokens, open, close, Token) {
+// A list item that is one paragraph is five tokens: item open, paragraph open, inline, paragraph close, item close.
+const ITEM_TOKENS = 5;
+
+/** The items of the flat list between `open` and `close` when each is one paragraph, as their five tokens; else undefined. */
+function paragraphItems(tokens, open, close) {
   const body = tokens.slice(open + 1, close);
-  if (body.length % 5 !== 0) return undefined;
-  const items = Array.from({ length: body.length / 5 }, (_, i) => body.slice(i * 5, i * 5 + 5));
+  if (body.length % ITEM_TOKENS !== 0) return undefined;
+  const items = Array.from({ length: body.length / ITEM_TOKENS }, (_, i) => body.slice(i * ITEM_TOKENS, (i + 1) * ITEM_TOKENS));
   const shaped = items.every(([a, b, c, d, e]) => a.type === 'list_item_open' && b.type === 'paragraph_open'
     && c.type === 'inline' && d.type === 'paragraph_close' && e.type === 'list_item_close');
-  if (!shaped) return undefined;
+  return shaped ? items : undefined;
+}
+
+/** The entries of a flat list whose every item is one `term: definition` paragraph; undefined otherwise. */
+function glossaryEntries(tokens, open, close, Token) {
+  const items = paragraphItems(tokens, open, close);
+  if (!items) return undefined;
   const entries = items.map(([, , inline]) => splitTerm(inline.children ?? [], Token));
   return entries.every(Boolean) ? entries : undefined;
 }
@@ -95,7 +105,7 @@ const bodyRows = (tokens) => tokens.reduce((acc, t) => {
 
 /** One line saying what a folded section holds: its counts, or else its first sentence. Escaped HTML, or ''. */
 export function digestOf(tokens) {
-  const lang = (t) => t.info.trim().split(/\s+/)[0].toLowerCase();
+  const lang = (t) => fenceLang(t.info);
   const fences = tokens.filter((t) => t.type === 'fence');
   const counts = [
     [bodyRows(tokens), 'row'],
@@ -130,11 +140,8 @@ function notesAfter(tokens, i) {
   }
   if (next?.type !== 'bullet_list_open') return undefined;
   const close = closeOf(tokens, i + 1);
-  const body = tokens.slice(i + 2, close);
-  if (body.length % 5 !== 0) return undefined;
-  const items = Array.from({ length: body.length / 5 }, (_, k) => body.slice(k * 5, k * 5 + 5));
-  const ok = items.every(([a, b, c]) => a.type === 'list_item_open' && b.type === 'paragraph_open' && c.type === 'inline' && NOTE.test(c.content));
-  return ok ? { kind: 'list', end: close, items } : undefined;
+  const items = paragraphItems(tokens, i + 1, close);
+  return items?.every(([, , inline]) => NOTE.test(inline.content)) ? { kind: 'list', end: close, items } : undefined;
 }
 
 /**
@@ -203,7 +210,7 @@ const diffFrame = (id, diff) => ({
 /** What a fence's notes are measured against, recorded on the fence: a located diff, a snippet, or nothing. */
 function frameOf(fence, notes, warnings) {
   const id = `snip-${fence.map[0] + 1}`;
-  const lang = fence.info.trim().split(/\s+/)[0].toLowerCase();
+  const lang = fenceLang(fence.info);
   const at = lang === 'diff' ? diffLocationOf(fence.info) : undefined;
   if (at && isHunked(fence.content)) {
     const { diff, warnings: found } = parseDiff(fence.content);
@@ -236,7 +243,7 @@ export function snippetNotes(tokens, Token) {
   for (let i = 0; i < tokens.length; i += 1) {
     const fence = tokens[i];
     out.push(fence);
-    if (fence.type !== 'fence' || FIGURES.has(fence.info.trim().split(/\s+/)[0].toLowerCase())) continue;
+    if (fence.type !== 'fence' || FIGURES.has(fenceLang(fence.info))) continue;
     const notes = notesAfter(tokens, i);
     const framed = frameOf(fence, notes, warnings);
     if (!framed || !notes) continue;
@@ -344,6 +351,29 @@ export function labelParagraphs(tokens) {
     const text = plainText(tokens[i + 1]).trimStart();
     const label = LABELS.find(([word]) => text.startsWith(word));
     if (label) t.attrJoin('class', label[1]);
+  });
+  return tokens;
+}
+
+/**
+ * Paragraphs, list items and table cells opening with a Conventional Comments label (`issue (blocking): …`) show the
+ * label as a chip coloured by its kind, its words kept. Run after `glossaries`, so a glossary term named like a label
+ * stays a term.
+ */
+export function commentLabels(tokens, Token) {
+  tokens.forEach((t, i) => {
+    const opens = tokens[i - 1]?.type;
+    if (t.type !== 'inline' || !(opens === 'paragraph_open' || opens === 'td_open' || opens === 'th_open')) return;
+    const [first, ...rest] = t.children ?? [];
+    const label = first?.type === 'text' ? labelOf(first.content) : undefined;
+    if (!label) return;
+    const text = (content) => Object.assign(new Token('text', '', 0), { content, meta: first.meta });
+    const chip = Object.assign(new Token('html_inline', '', 0), { content: `<span class="cc-label k-${label.kind}">${escapeHtml(label.text)}</span>` });
+    t.children = [
+      chip,
+      ...(label.rest ? [text(label.rest)] : []),
+      ...rest,
+    ];
   });
   return tokens;
 }

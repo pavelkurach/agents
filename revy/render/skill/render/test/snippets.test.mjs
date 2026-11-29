@@ -19,7 +19,7 @@ test('a snippet numbers every line of its body and no more', async () => {
 test('a snippet cites its location as a link to those lines', async () => {
   const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'git@github.com:acme/w.git' });
   const { html } = await render(`# T\n\n${SNIPPET}`, { roots: [root] });
-  assert.match(html, /<figcaption><a class="path cite" href="https:\/\/github\.com\/acme\/w\/blob\/main\/src\/a\.rs#L240-L242">[^]*?<code>src\/<wbr>a\.rs:240-242<\/code><\/a> the early return<\/figcaption>/);
+  assert.match(html, /<figcaption><a class="path cite" href="https:\/\/github\.com\/acme\/w\/blob\/main\/src\/a\.rs#L240-L242">[^]*?<code>src\/<wbr>a\.rs:240-242<\/code><\/a><a class="path-open"[^>]*><svg[^>]*><path[^>]*\/><\/svg><\/a> the early return<\/figcaption>/);
 });
 
 test('notes keyed by line after a snippet link and name their lines', async () => {

@@ -42,12 +42,12 @@ test('a folded section of prose shows its first sentence in the summary', async 
 
 test('a term: definition list under a Glossary label renders as a definition list', async () => {
   const { html } = await render('# T\n\nGlossary:\n- attempt: one call to `s3::put_object`\n- breaker: a failure counter\n');
-  assert.ok(html.includes('<dl class="glossary">\n<div><dt>attempt</dt><dd>one call to <code class="code">s3::<wbr>put_object</code></dd></div>\n<div><dt>breaker</dt><dd>a failure counter</dd></div>\n</dl>'));
+  assert.ok(html.includes('<dl class="glossary">\n<div id="g-attempt"><dt>attempt</dt><dd>one call to <code class="code">s3::<wbr>put_object</code></dd></div>\n<div id="g-breaker"><dt>breaker</dt><dd>a failure counter</dd></div>\n</dl>'));
 });
 
 test('a term: definition list under a Glossary heading renders as a definition list', async () => {
   const { html } = await render('# T\n\n### Glossary\n\n- probe: the one call let through\n');
-  assert.ok(html.includes('<dl class="glossary">\n<div><dt>probe</dt><dd>the one call let through</dd></div>\n</dl>'));
+  assert.ok(html.includes('<dl class="glossary">\n<div id="g-probe"><dt>probe</dt><dd>the one call let through</dd></div>\n</dl>'));
 });
 
 test('a glossary list with an item that is not term: definition stays a list', async () => {

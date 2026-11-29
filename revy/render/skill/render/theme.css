@@ -161,6 +161,8 @@ li::marker { color: var(--muted); }
 li > ul, li > ol { margin: .25rem 0; }
 blockquote { margin: 1rem 0; padding: .1rem 0 .1rem 1rem; border-left: 3px solid var(--line-strong); color: var(--ink-2); }
 h1 code, h2 code, h3 code, h4 code { font-weight: 600; overflow-wrap: normal; letter-spacing: -.02em; }
+/* A path in a heading breaks after `/` and `::` first, and inside a long name only when that still overflows. */
+:is(h1, h2, h3, h4) .path code { overflow-wrap: anywhere; }
 
 /* ---------- masthead: summary before detail ---------- */
 .masthead { padding: 2.75rem 0 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: .5rem; }
@@ -232,6 +234,11 @@ code.code { overflow-wrap: anywhere; color: var(--ink); }
 a.path:hover code { text-decoration: underline; text-underline-offset: 3px; }
 .path code { font-size: 1em; }
 .path .ficon { width: .9em; height: .9em; margin-right: .22em; vertical-align: -.1em; opacity: .8; }
+/* The local opener beside a forge link: a quiet folder that takes the accent on hover or focus. */
+.path-open { display: inline-block; margin-left: .2em; padding: 0 .1em; color: var(--muted); line-height: 1; border-radius: 3px; text-decoration: none; }
+.path-open:hover, .path-open:focus-visible { color: var(--accent); }
+.path-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.oicon { width: .85em; height: .85em; vertical-align: -.08em; }
 .path-nolink { color: var(--ink-2); }
 .path-new { color: var(--new); }
 .chip { display: inline-block; margin-left: .35em; padding: 0 .4em; border-radius: 3px; font: 650 .72rem/1.55 var(--sans); letter-spacing: .03em; vertical-align: .08em; white-space: nowrap; }
@@ -275,12 +282,21 @@ li.callout { list-style: none; margin: .45rem 0 .45rem -1.35rem; }
 .callout-accepted { --k: var(--accepted); --k-bg: var(--accepted-bg); }
 .callout-blindspot { --k: var(--failure); --k-bg: var(--failure-bg); border-left-style: double; border-left-width: 5px; }
 .callout-mitigation { --k: var(--new); --k-bg: var(--new-bg); }
+/* Drift: where the code has moved on from what the document says; information, not a risk. */
+.callout-drift { --k: var(--changed); --k-bg: var(--changed-bg); border-left-style: dashed; }
 .marker-label { font: 760 var(--t-xs)/1 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--k); margin-right: .3em; white-space: nowrap; }
 .marker-label::before { font: 700 .95em/1 var(--mono); margin-right: .35em; }
+/* A Conventional Comments label (`issue (blocking):`): a chip in its kind's colour, its words the second signal. */
+.cc-label {
+  display: inline-block; padding: 0 .45em; border-radius: 4px; background: var(--k-bg); color: var(--k);
+  border: 1px solid color-mix(in oklch, var(--k) 40%, transparent); font: 700 .82em/1.5 var(--sans); letter-spacing: .01em;
+  white-space: nowrap; vertical-align: .04em;
+}
 .callout-risk .marker-label::before { content: "!" / ""; }
 .callout-accepted .marker-label::before { content: "✓" / ""; }
 .callout-blindspot .marker-label::before { content: "?" / ""; }
 .callout-mitigation .marker-label::before { content: "↳" / ""; }
+.callout-drift .marker-label::before { content: "≠" / ""; }
 
 /* ---------- tables ---------- */
 .table-wrap { margin: 1.25rem 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -823,7 +839,7 @@ a.node-link.node-code > .pele-node.removed text { text-decoration: line-through;
 /* A step-through owns the dimming while it runs; tracing waits until it stops. */
 .pele.is-tracing:not(.is-stepping) :is(.pele-node, .pele-edge, .pele-edge-label):not(.is-lit) { opacity: .28; }
 .pele.is-tracing:not(.is-stepping) .pele-edge.is-lit > path:not(.pele-marker) { stroke: var(--accent); stroke-width: 2.5; }
-.pele.is-filtered :is(.pele-node, .pele-edge, .pele-edge-label, .pele-rect):not(.is-lit) { opacity: .25; }
+.pele.is-filtered :is(.pele-node, .pele-edge, .pele-edge-label, .pele-rect):not(.is-kind) { opacity: .25; }
 .pele.is-stepping .is-dim { opacity: .15; }
 .pele.is-stepping :is(.pele-message, .pele-edge).is-current > path:not(.pele-marker) { stroke: var(--accent); stroke-width: 2.5; }
 .pele.is-stepping :is(.pele-message, .pele-edge).is-current > .pele-marker { fill: var(--accent); stroke: var(--accent); }
@@ -914,7 +930,7 @@ a.node-link.node-code > .pele-node.removed text { text-decoration: line-through;
 @media print {
   :root { color-scheme: light; }
   body { background: #fff; font-size: 10.5pt; }
-  .toc, .ribbon, .compact-bar, .tip, .fig-controls, .theme-toggle, .col-handle, .table-reset { display: none; }
+  .toc, .ribbon, .compact-bar, .tip, .fig-controls, .theme-toggle, .col-handle, .table-reset, .path-open { display: none; }
   .page { display: block; padding: 0; max-width: none; }
   .scroll, .figure-free { overflow: visible; }
   .codeblock pre, .diagram-src { white-space: pre-wrap; width: auto; }

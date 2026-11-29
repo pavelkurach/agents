@@ -26,12 +26,13 @@ export function tempRepo({ files = {}, remote } = {}) {
 export const pushed = (root) => git(root, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
 export const headSha = (root) => git(root, 'rev-parse', 'HEAD').toString().trim();
 
-export const render = (planText, { roots = [], look, link, evidence } = {}) =>
+/** `locals[i]` is the `--local-root` of `roots[i]` (default: the root itself). */
+export const render = (planText, { roots = [], locals = [], look, link, evidence } = {}) =>
   renderPlan({
     planText,
     planName: 'plan.md',
     lookJson: look,
-    repos: roots.map((root, i) => openRepo({ alias: `r${i}`, root, primary: i === 0 })),
+    repos: roots.map((root, i) => openRepo({ alias: `r${i}`, root, primary: i === 0, local: locals[i] })),
     link,
     evidence,
   });

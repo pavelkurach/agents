@@ -8,13 +8,17 @@ const qty = (n, unit) => `${fmt(n)} ${unit}`;
 
 // --- budget ---------------------------------------------------------------------------------------------
 
+// Significant digits kept in sums, so float error (0.1 + 0.2 = 0.30000000000000004) never reads as an overrun.
+const SUM_DIGITS = 12;
+const exact = (x) => Number(x.toPrecision(SUM_DIGITS));
+
 /** Pure: each part's start, in-limit length and over-limit length, as fractions of the drawn scale. */
 export function budgetGeometry(parts, limit) {
-  const total = parts.reduce((s, p) => s + p.value, 0);
+  const total = parts.reduce((s, p) => exact(s + p.value), 0);
   const scale = Math.max(total, limit) || 1;
   let start = 0;
   const rows = parts.map((p) => {
-    const end = start + p.value;
+    const end = exact(start + p.value);
     const inside = Math.max(0, Math.min(end, limit) - start);
     const row = { part: p, from: start / scale, inside: inside / scale, over: (p.value - inside) / scale, overFrom: Math.max(start, limit) / scale };
     start = end;
@@ -39,9 +43,9 @@ export const budget = {
   }),
   render({ unit, limit, parts }, h) {
     const g = budgetGeometry(parts, limit);
-    const over = g.total - limit;
+    const over = exact(g.total - limit);
     const rows = g.rows.map((r) => `<li class="bud-row ${kindClass(r.part.kind)}${r.over > 0 ? ' is-over' : ''}">`
-      + `<span class="bud-label">${r.part.kind === 'plain' ? '' : glyph(r.part.kind)}${h.inline(r.part.label)}</span>`
+      + `<span class="bud-label">${glyph(r.part.kind)}${h.inline(r.part.label)}</span>`
       + `<span class="bud-value">${qty(r.part.value, h.esc(unit))}</span>`
       + `<span class="bud-track" aria-hidden="true">${r.inside > 0 ? `<span class="bud-bar" style="--from:${pct(r.from)};--len:${pct(r.inside)}"></span>` : ''}`
       + `${r.over > 0 ? `<span class="bud-bar bud-over" style="--from:${pct(r.overFrom)};--len:${pct(r.over)}"></span>` : ''}</span>`
@@ -82,7 +86,7 @@ export const layout = {
     const cls = (f) => `${kindClass(f.kind)}${f.kind === 'reserved' ? ' is-reserved' : ''}`;
     const strip = placed.map(({ f }) => `<span class="lay-seg ${cls(f)}" style="flex-grow:${f.size}"></span>`).join('');
     const cells = placed.map(({ f, at }) => `<li class="lay-field ${cls(f)}" style="flex-grow:${f.size}">`
-      + `<span class="lay-name">${f.kind === 'plain' ? '' : glyph(f.kind)}${h.inline(f.name)}</span>`
+      + `<span class="lay-name">${glyph(f.kind)}${h.inline(f.name)}</span>`
       + `<span class="lay-pos">@${fmt(at)} · ${qty(f.size, h.esc(unit))}</span>`
       + `${f.note ? `<span class="lay-note">${h.inline(f.note)}</span>` : ''}</li>`).join('');
     return `<div class="layout"><div class="lay-strip" aria-hidden="true">${strip}</div>`

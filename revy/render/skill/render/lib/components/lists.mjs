@@ -42,7 +42,7 @@ export const tree = {
     const body = groups.map(([dir, fs]) => (dir
       ? `<li class="tree-dir"><span class="tree-dirname">${h.esc(dir)}</span><ul>${fs.map(row).join('')}</ul></li>`
       : fs.map(row).join(''))).join('');
-    return `<div class="tree-head">${root ? `<code class="tree-root">${h.esc(root)}/</code>` : ''}`
+    return `<div class="tree-head">${root ? `<code class="tree-root">${h.esc(root.replace(/\/$/, ''))}/</code>` : ''}`
       + `<span class="tree-counts">${counts.map(([s, n]) => `<span class="${kindClass(s)}">${glyph(s)}${n} ${s}</span>`).join('')}</span></div>`
       + `<ul class="tree">${body}</ul>`;
   },
@@ -87,7 +87,7 @@ const frameSpec = () => t.map({
   call: t.text(),
   mark: t.oneOf(MARKS, { optional: true, default: 'called' }),
   note: t.text({ optional: true }),
-  calls: { optional: true, default: [], describe: 'list of frames', check: (node, at) => t.list(frameSpec(), { min: 0 }).check(node, at) },
+  calls: { optional: true, default: [], check: (node, at) => t.list(frameSpec(), { min: 0 }).check(node, at) },
 });
 
 export const stack = {
@@ -114,7 +114,7 @@ export const steps = {
     list.slice(0, -1).filter((s) => !s.verb).forEach((s) => h.warn(`step "${s.node}" has no verb for the arrow to the next step`, s[LINE]));
     const last = list.at(-1);
     if (last.verb) h.warn(`the last step "${last.node}" has a verb but no step follows it`, last[LINE]);
-    const items = list.map((s, i) => `<li class="step ${kindClass(s.kind)}"><span class="step-node">${s.kind === 'plain' ? '' : glyph(s.kind)}${h.inline(s.node)}</span>`
+    const items = list.map((s, i) => `<li class="step ${kindClass(s.kind)}"><span class="step-node">${glyph(s.kind)}${h.inline(s.node)}</span>`
       + `${i < list.length - 1 ? `<span class="step-edge">${s.verb ? `<span class="step-verb">${h.inline(s.verb)}</span>` : ''}</span>` : ''}</li>`);
     return `<ol class="steps">${items.join('')}</ol>`;
   },

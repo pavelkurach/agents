@@ -26,12 +26,12 @@ export const layers = {
   render({ tiers, crossings }, h) {
     const names = new Set(tiers.flatMap((tr) => tr.nodes.map((n) => n.name)));
     crossings.forEach((c) => [c.from, c.to].filter((n) => !names.has(n)).forEach((n) =>
-      h.warn(`crossing names "${n}", which is in no tier`, c[LINE])));
-    const node = (n) => `<li class="ly-node ${kindClass(n.kind)}">${n.kind === 'plain' ? '' : glyph(n.kind)}${h.inline(n.name)}</li>`;
+      h.warn(`crossing names "${n}", which is no node of any tier`, c[LINE])));
+    const node = (n) => `<li class="ly-node ${kindClass(n.kind)}">${glyph(n.kind)}${h.inline(n.name)}</li>`;
     const bands = tiers.map((tr) => `<li class="ly-tier"><div class="ly-head"><span class="ly-name">${h.inline(tr.name)}</span>`
       + `${tr.note ? `<span class="ly-note">${h.inline(tr.note)}</span>` : ''}</div><ul class="ly-nodes">${tr.nodes.map(node).join('')}</ul></li>`).join('');
     const cross = crossings.map((c) => `<li class="cx${c.absent ? ' cx-absent' : ''}">`
-      + `${c.absent ? '<span class="glyph" aria-hidden="true">×</span>' : ''}<span class="cx-end">${h.inline(c.from)}</span>`
+      + `${c.absent ? glyph('failure') : ''}<span class="cx-end">${h.inline(c.from)}</span>`
       + `<span class="cx-arrow" aria-hidden="true">${c.absent ? '⇢' : '→'}</span><span class="cx-end">${h.inline(c.to)}</span>`
       + `${c.label ? `<span class="cx-label">${h.inline(c.label)}</span>` : ''}${c.absent ? '<span class="kword">does not exist</span>' : ''}`
       + `${c.note ? `<span class="cx-note">${h.inline(c.note)}</span>` : ''}</li>`).join('');
@@ -54,7 +54,7 @@ export function assignWaves(items) {
         return [];
       }
       if (path.includes(n)) {
-        problems.push({ item: it, text: `"${it.title}" needs "${n}", which needs it back (cycle); edge ignored` });
+        problems.push({ item: it, text: `"${it.title}" needs "${n}", which closes a cycle (${[...path.slice(path.indexOf(n)), n].map((x) => `"${x}"`).join(' → ')}); this need is ignored` });
         return [];
       }
       return [visit(byTitle.get(n), [...path, n])];
@@ -84,15 +84,17 @@ export const waves = {
     const { wave, problems } = assignWaves(items);
     problems.forEach((p) => h.warn(p.text, p.item[LINE]));
     const count = Math.max(...wave.values());
+    // Ids carry the block's own prefix, so two waves blocks on a page link within themselves; a need names the last
+    // item with its title, as the waves are computed.
+    const anchor = (i) => `${h.id}-${i}`;
     const indexOf = new Map(items.map((it, i) => [it.title, i]));
-    const anchor = (title) => `wv-${indexOf.get(title)}`;
     const card = (it) => {
       const status = it.status ? statusOf(it.status) : undefined;
       const needs = it.needs.filter((n) => indexOf.has(n));
-      return `<li class="wv-card" id="${anchor(it.title)}"><p class="wv-top">`
+      return `<li class="wv-card" id="${anchor(items.indexOf(it))}"><p class="wv-top">`
         + `${status ? `<span class="${status.cls}">${h.esc(status.word)}</span>${status.rest ? h.inline(status.rest) : ''}` : it.status ? h.inline(it.status) : ''}</p>`
         + `<p class="wv-title">${h.inline(it.title)}</p>${it.note ? `<p class="wv-note">${h.inline(it.note)}</p>` : ''}`
-        + `<p class="wv-needs">${needs.length ? `<span class="tl-label">needs</span> ${needs.map((n) => `<a href="#${anchor(n)}">${h.inline(n, { inLink: true })}</a>`).join(', ')}` : '<span class="tl-label">needs nothing</span>'}</p></li>`;
+        + `<p class="wv-needs">${needs.length ? `<span class="tl-label">needs</span> ${needs.map((n) => `<a href="#${anchor(indexOf.get(n))}">${h.inline(n, { inLink: true })}</a>`).join(', ')}` : '<span class="tl-label">needs nothing</span>'}</p></li>`;
     };
     const cols = Array.from({ length: count }, (_, i) => {
       const inWave = items.filter((it) => wave.get(it.title) === i + 1);

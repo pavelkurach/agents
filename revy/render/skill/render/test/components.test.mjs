@@ -50,6 +50,11 @@ test('budget warns on a non-numeric value', async () => {
   assert.deepEqual(warnings, ['budget.parts[1].value: must be a number — plan.md:8']);
 });
 
+test('budget warns that an infinite value must be a finite number', async () => {
+  const { warnings } = await render(block('budget', 'unit: ms\nlimit: 100\nparts:\n  - { label: a, value: 10 }\n  - { label: b, value: .inf }'));
+  assert.deepEqual(warnings, ['budget.parts[1].value: must be a finite number — plan.md:8']);
+});
+
 test('budget geometry splits a part that crosses the limit', () => {
   const g = budgetGeometry([{ value: 60 }, { value: 60 }], 100);
   assert.deepEqual(g.rows.map((r) => [r.from, r.inside, r.over]), [[0, 0.5, 0], [0.5, 1 / 3, 1 / 6]]);
@@ -95,7 +100,7 @@ test('compare renders a changed row as removed-before and added-after cells', as
 
 test('compare warns on a row with neither side', async () => {
   const { warnings } = await render(block('compare', 'rows:\n  - { before: a, after: b }\n  - { label: empty }'));
-  assert.deepEqual(warnings, ['compare: a row needs before, after, or both — plan.md:6']);
+  assert.deepEqual(warnings, ['compare: a row with neither before nor after is not drawn; give it one or both — plan.md:6']);
 });
 
 test('matrix tints a cell by its kind', async () => {
@@ -105,7 +110,7 @@ test('matrix tints a cell by its kind', async () => {
 
 test('matrix warns when a row has the wrong number of cells', async () => {
   const { warnings } = await render(block('matrix', 'columns: [a, b]\nrows:\n  - label: r\n    cells: [x]'));
-  assert.deepEqual(warnings, ['matrix: row "r" has 1 cells for 2 columns — plan.md:6']);
+  assert.deepEqual(warnings, ['matrix: row "r" has 1 cell for 2 columns; the missing ones are drawn empty — plan.md:6']);
 });
 
 test('riskmap places a risk in its likelihood × impact cell', async () => {
@@ -152,7 +157,7 @@ test('layers strikes an absent crossing', async () => {
 
 test('layers warns on a crossing to a node in no tier', async () => {
   const { warnings } = await render(block('layers', 'tiers:\n  - { name: CLI, nodes: [main] }\ncrossings:\n  - { from: main, to: ghost }'));
-  assert.deepEqual(warnings, ['layers: crossing names "ghost", which is in no tier — plan.md:7']);
+  assert.deepEqual(warnings, ['layers: crossing names "ghost", which is no node of any tier — plan.md:7']);
 });
 
 test('waves are computed from needs', () => {
@@ -169,7 +174,7 @@ test('waves render a column per wave', async () => {
 
 test('waves link a need by the needed item title', async () => {
   const { html } = await render(block('waves', WAVES_TWO));
-  assert.ok(html.includes('<span class="tl-label">needs</span> <a href="#wv-0">Add flag</a>'));
+  assert.ok(html.includes('<span class="tl-label">needs</span> <a href="#waves-4-0">Add flag</a>'));
 });
 
 test('waves show no item id', async () => {
@@ -184,7 +189,7 @@ test('waves warn on a need that is not an item', async () => {
 
 test('waves warn on a dependency cycle', async () => {
   const { warnings } = await render(block('waves', 'items:\n  - { title: a, needs: [b] }\n  - { title: b, needs: [a] }'));
-  assert.deepEqual(warnings, ['waves: "b" needs "a", which needs it back (cycle); edge ignored — plan.md:6']);
+  assert.deepEqual(warnings, ['waves: "b" needs "a", which closes a cycle ("a" → "b" → "a"); this need is ignored — plan.md:6']);
 });
 
 const CARDS_SHAPE = 'decisions:\n  - question: Shape?\n    chosen: object\n    reversibility: one-way\n    rejected:\n      - { option: array, reason: ambiguous }';
@@ -238,7 +243,7 @@ test('a stack frame naming a repository file links it', async () => {
 test('a wave need whose title holds a path links the card and leaves the path unlinked', async () => {
   const root = tempRepo({ files: { 'src/a.rs': '' } });
   const { html } = await render(block('waves', 'items:\n  - { title: "Ship `src/a.rs`" }\n  - { title: Then, needs: ["Ship `src/a.rs`"] }'), { roots: [root] });
-  assert.ok(html.includes('<a href="#wv-0">Ship <code class="code">src/<wbr>a.rs</code></a>'));
+  assert.ok(html.includes('<a href="#waves-4-0">Ship <code class="code">src/<wbr>a.rs</code></a>'));
 });
 
 test('a one-way node carries the one-way glyph', async () => {
@@ -336,4 +341,49 @@ test('an endpoint body example that is not JSON stays plain text', async () => {
 test('an inline code span holding JSON is highlighted as JSON', async () => {
   const { html } = await render('# T\n\nReturns `{ "ok": true }`.\n');
   assert.match(html, /<code class="code code-json"><span style="[^"]*--shiki-light/);
+});
+
+const ids = (html) => [...html.split('</head>')[1].matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+const WAVES = 'items:\n  - { title: a }\n  - { title: b, needs: [a] }';
+
+test('two waves blocks on one page give their cards distinct ids', async () => {
+  const { html } = await render(`${block('waves', WAVES)}\n${block('waves', WAVES)}`);
+  const cards = ids(html);
+  assert.equal(new Set(cards).size, cards.length);
+});
+
+test('waves titles that repeat still give each card its own id', async () => {
+  const { html } = await render(block('waves', 'items:\n  - { title: a }\n  - { title: a }'));
+  const cards = ids(html);
+  assert.equal(new Set(cards).size, cards.length);
+});
+
+test('a waves need whose title holds a link is one link, not a link inside a link', async () => {
+  const { html } = await render(block('waves', 'items:\n  - { title: "[b](https://x.y)" }\n  - { title: c, needs: ["[b](https://x.y)"] }'));
+  assert.match(html, /<span class="tl-label">needs<\/span> <a href="#[^"]+">b<\/a>/);
+});
+
+test('budget parts that sum exactly to the limit have nothing over it', async () => {
+  const { html } = await render(block('budget', 'unit: ms\nlimit: 0.3\nparts:\n  - { label: a, value: 0.1 }\n  - { label: b, value: 0.2 }'));
+  assert.ok(html.includes('<span class="bud-status k-new">0\u00a0ms to spare</span>'));
+});
+
+test('tree root written with a trailing slash shows one slash', async () => {
+  const { html } = await render(block('tree', 'root: revy/\nfiles:\n  - { path: a.rs, status: added }'));
+  assert.ok(html.includes('<code class="tree-root">revy/</code>'));
+});
+
+test('text after a component language on the fence line is its caption', async () => {
+  const { html } = await render('# T\n\n```tree Two files change\nfiles:\n  - { path: a.rs, status: added }\n```\n');
+  assert.ok(html.includes('<figure class="figure comp comp-tree"><figcaption>Two files change</figcaption>'));
+});
+
+test('a component with a caption field and fence-line text keeps the field and warns', async () => {
+  const { warnings } = await render('# T\n\n```tree Two files change\ncaption: One file is added\nfiles:\n  - { path: a.rs, status: added }\n```\n');
+  assert.deepEqual(warnings, ['tree: fence-line text "Two files change" is not drawn, because `caption:` is set; keep one caption — plan.md:3']);
+});
+
+test('an endpoint request with neither type nor example warns and draws no request body', async () => {
+  const { html, warnings } = await render(block('endpoint', "method: GET\npath: /a\nauth: { open: public }\nrequest: {}\nresponses:\n  - { status: 404, meaning: none }"));
+  assert.deepEqual({ drawn: html.includes('request body'), warnings }, { drawn: false, warnings: ['endpoint: request has neither type nor example; give it one or drop it — plan.md:7'] });
 });

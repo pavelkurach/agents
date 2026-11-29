@@ -17,14 +17,14 @@ let browser;
 before(async () => { browser = chrome && await puppeteer.launch({ executablePath: chrome, headless: true }); });
 after(async () => browser && browser.close());
 
-/** A rendered page open in Chrome, its script run. */
-async function open(md, opts) {
+/** A rendered page open in Chrome, its script run; `hash` is the URL fragment it is opened at. */
+async function open(md, opts, hash = '') {
   const { html } = await render(md, opts);
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'revy-page-')), 'page.html');
   writeFileSync(file, html);
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 2000 });
-  await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
+  await page.goto(`${pathToFileURL(file).href}${hash}`, { waitUntil: 'load' });
   // file:// pages share one storage, so a choice remembered by one test must not leak into the next.
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'load' });
@@ -246,4 +246,74 @@ test('following a link to a collapsed entry opens it', inChrome, async () => {
   const page = await open('# T\n\nThe circuit breaker opens.\n\n## FAQ\n\n### What is a circuit breaker?\n\nA counter.\n\n## Glossary\n\n- circuit breaker: rejects calls after failures [more](#what-is-a-circuit-breaker)\n', { look: { collapse: ['FAQ'] } });
   await page.click('#glossary a[href="#what-is-a-circuit-breaker"]');
   assert.equal(await page.$eval('#what-is-a-circuit-breaker', (d) => d.open), true);
+});
+
+test('a page opened at a malformed fragment still gets its table resize handles', inChrome, async () => {
+  const page = await open(TABLE, {}, '#%zz');
+  assert.equal(await page.$$eval('th .col-handle', (hs) => hs.length), 2);
+});
+
+test('hovering a link inside a popup opened from a popup keeps that popup showing', inChrome, async () => {
+  const page = await open('# T\n\n```rust src/a.rs:1-2 walk\nfn a() {\n}\n```\n\n- L1-L2 — wraps the probe\n\n## Glossary\n\n- probe: the one call let through, see [docs](https://example.com/probe)\n');
+  await page.hover('.chunk');
+  await page.hover('#revy-tip a.term');
+  await page.hover('#revy-tip-2 a[href^="https://"]');
+  assert.equal(await page.$eval('#revy-tip-2', (t) => (t.hidden ? null : t.textContent)), 'the one call let through, see docs');
+});
+
+test('dragging a resize handle with the right button leaves its column as it was', inChrome, async () => {
+  const page = await open(TABLE);
+  const before = await widthOf(page, 1);
+  const handle = await page.$eval('th:nth-child(1) .col-handle', (h) => { const r = h.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(handle.x + 120, handle.y, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  assert.equal(await widthOf(page, 1), before);
+});
+
+test('dragging a resize handle to the right widens its column', inChrome, async () => {
+  const page = await open(TABLE);
+  const before = await widthOf(page, 1);
+  const handle = await page.$eval('th:nth-child(1) .col-handle', (h) => { const r = h.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 120, handle.y, { steps: 4 });
+  await page.mouse.up();
+  assert.equal(await widthOf(page, 1), before + 120);
+});
+
+test('a folded section opened for printing closes again after printing', inChrome, async () => {
+  const page = await open('# T\n\n## A\n\nfirst\n\n## B\n\nsecond\n', { look: { fold: ['B'] } });
+  await page.evaluate(() => { dispatchEvent(new Event('beforeprint')); dispatchEvent(new Event('afterprint')); });
+  assert.equal(await page.$eval('#b', (d) => d.open), false);
+});
+
+test('the longer side of a side-by-side diff scrolls past the end of the shorter one', inChrome, async () => {
+  const page = await open(`# T\n\n## Change\n\n\`\`\`diff src/a.rs\n@@ -1,1 +1,1 @@\n-let a = ${'x'.repeat(100)};\n+let a = ${'y'.repeat(300)};\n\`\`\`\n`);
+  await page.$eval('.split-head', (s) => { s.scrollLeft = 100000; });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.deepEqual(await page.$eval('.split-head', (s) => [s.scrollLeft > 0, s.scrollLeft === s.scrollWidth - s.clientWidth]), [true, true]);
+});
+
+test('scrolling one side of a side-by-side diff scrolls the other with it', inChrome, async () => {
+  const page = await open(`# T\n\n## Change\n\n\`\`\`diff src/a.rs\n@@ -1,1 +1,1 @@\n-let a = ${'x'.repeat(300)};\n+let a = ${'y'.repeat(300)};\n\`\`\`\n`);
+  await page.$eval('.split-base', (s) => { s.scrollLeft = 120; });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await page.$eval('.split-head', (s) => s.scrollLeft), 120);
+});
+
+test('a base note on an unchanged line links the old side of the side-by-side view', inChrome, async () => {
+  const page = await open('# T\n\n## Change\n\n```diff src/a.rs\n@@ -1,2 +1,2 @@\n-let a = 1;\n+let a = one();\n keep();\n```\n\n- -L2 — what stayed\n');
+  assert.equal(await page.$eval('li[data-side="base"] a.ln', (a) => a.getAttribute('href')), '#snip-5-B2s');
+});
+
+const phoneWidth = async (page) => {
+  await page.setViewport({ width: 390, height: 900, isMobile: true, hasTouch: true });
+  return page.evaluate(() => document.documentElement.scrollWidth);
+};
+
+test('a long path and symbol in a heading wraps inside a phone screen', inChrome, async () => {
+  const page = await open('# T\n\n## Walkthrough\n\n### Unit test — `src/regex_helper.rs::pattern_has_uppercase_char_inline_flags`\n\nx\n', { look: {} });
+  assert.equal(await phoneWidth(page), 390);
 });

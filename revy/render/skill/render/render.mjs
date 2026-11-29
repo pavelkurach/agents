@@ -3,13 +3,13 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { LookError } from './lib/look.mjs';
-import { renderPlan } from './lib/plan.mjs';
-import { FatalError, openRepo, parseRepoArgs } from './lib/repos.mjs';
+import { lintSummary, renderPlan } from './lib/plan.mjs';
+import { FatalError, openRepo, parseRepoArgs, withLocalRoots } from './lib/repos.mjs';
 import { LinkBaseError, parseLinkBase } from './lib/remote.mjs';
 import { EvidenceError, parseEvidence } from './lib/evidence.mjs';
 import { copyDifference, sourceLineOf } from './lib/verbatim.mjs';
 
-const USAGE = 'usage: node render.mjs --plan <plan.md> (--out <dir> | --lint) [--source <original.md>] [--look <look.json>] [--repo <path>|<alias>=<path>]... [--link <web-url>@<sha>] [--evidence <log.md>]';
+const USAGE = 'usage: node render.mjs --plan <plan.md> (--out <dir> | --lint) [--source <original.md>] [--look <look.json>] [--repo <path>|<alias>=<path>]... [--local-root <path>|<alias>=<path>]... [--link <web-url>@<sha>] [--evidence <log.md>]';
 
 function read(file, what) {
   try {
@@ -41,7 +41,8 @@ async function main(argv) {
       args: argv,
       options: {
         plan: { type: 'string' }, out: { type: 'string' }, look: { type: 'string' }, source: { type: 'string' },
-        repo: { type: 'string', multiple: true }, link: { type: 'string' }, evidence: { type: 'string' }, lint: { type: 'boolean' },
+        repo: { type: 'string', multiple: true }, 'local-root': { type: 'string', multiple: true }, link: { type: 'string' },
+        evidence: { type: 'string' }, lint: { type: 'boolean' },
       },
     }));
   } catch (e) {
@@ -59,7 +60,7 @@ async function main(argv) {
       throw new FatalError(`look file ${values.look} is not valid JSON: ${e.message}`);
     }
   }
-  const repos = parseRepoArgs(values.repo ?? []).map(openRepo);
+  const repos = withLocalRoots(parseRepoArgs(values.repo ?? []), values['local-root'] ?? []).map(openRepo);
   const link = values.link === undefined ? undefined : parseLinkBase(values.link);
   const primary = repos.find((r) => r.primary);
   if (link && primary?.git && !primary.git.hasCommit(link.ref)) {
@@ -75,10 +76,11 @@ async function main(argv) {
   };
   const ledger = values.evidence === undefined ? undefined
     : { name: path.basename(values.evidence), dir: path.dirname(path.resolve(values.evidence)), ...parseEvidence(read(values.evidence, 'evidence'), path.basename(values.evidence)) };
-  const { html, warnings, errors } = await renderPlan({ planText, planName: docName, locate, lookJson, repos, link, evidence: ledger });
+  const { html, warnings, errors, issues } = await renderPlan({ planText, planName: docName, locate, lookJson, repos, link, evidence: ledger });
   if (values.lint) {
     // Lint: everything is parsed and drawn as for a render, then nothing is written.
     warnings.forEach((w) => console.log(`${errors.includes(w) ? 'error' : 'warn'}: ${w}`));
+    console.log(lintSummary(errors.length, issues - errors.length));
     return errors.length ? 1 : 0;
   }
   const target = path.join(values.out, `${path.parse(docName).name}.html`);

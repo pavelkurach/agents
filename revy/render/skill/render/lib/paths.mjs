@@ -55,9 +55,10 @@ function locate(repos, parsed) {
  * A link base (`--link`) points the primary repo's links at one forge commit: a file absent there is `local`, a file
  * whose working tree differs from it is a link with `differs`.
  * @typedef {{ remote: {kind:string, host:string, project:string}, ref: string }} LinkBase
- * @returns {{kind:'code'} | {kind:'file', href:string, cite?: string, warnings:string[], differs?: boolean}
- *   | {kind:'new'} | {kind:'missing', warnings:string[]} | {kind:'local', rel: string}}
- *   `cite` is the repository file and lines the link opens (`src/a.rs:L3`).
+ * @returns {{kind:'code'} | {kind:'file', href:string, cite?: string, warnings:string[], differs?: boolean, title?: string,
+ *   local?: LocalLink} | {kind:'new'} | {kind:'missing', warnings:string[]} | {kind:'local', rel: string}}
+ *   `cite` is the repository file and lines the link opens (`src/a.rs:L3`); `local` the same file in the reader's
+ *   checkout, beside a forge link; `title` the absolute path and lines when the link itself is a local file.
  */
 export function classifySpan(span, { repos, addedPaths, link: base }) {
   const parsed = parseSpan(span, repos.filter((r) => !r.primary).map((r) => r.alias));
@@ -94,6 +95,18 @@ function anchorOf(source, { rel, symbol, lines }, span, warnings) {
 /** `src/a.rs:L3-L5`: the file and lines a link opens, as a reader would cite them. */
 const citeOf = (rel, anchor) => `${rel}${anchor ? `:L${anchor.start}${anchor.end ? `-L${anchor.end}` : ''}` : ''}`;
 
+const fileHref = (abs) => `file://${encodeURI(abs)}`;
+
+/**
+ * A file in the reader's checkout: `file://` cannot open a line, so the lines go in the title beside the path.
+ * @typedef {{ href: string, title: string }} LocalLink
+ * @returns {LocalLink | undefined}
+ */
+function localLink(repo, rel, anchor) {
+  const abs = repo.localFile?.(rel);
+  return abs && { href: fileHref(abs), title: citeOf(abs, anchor) };
+}
+
 function linkAtBase({ repo, rel }, parsed, span, base) {
   const g = repo.git;
   const relToTop = g ? path.relative(realpathSync(g.top), realpathSync(path.join(repo.root, rel))).split(path.sep).join('/') : rel;
@@ -105,7 +118,7 @@ function linkAtBase({ repo, rel }, parsed, span, base) {
   const anchor = onlyLocal ? parsed.lines : anchorOf(g ? g.readAt(base.ref, relToTop) : repo.read(rel), parsed, span, warnings);
   return {
     kind: 'file', href: blobUrl(base.remote, base.ref, relToTop, anchor), cite: citeOf(rel, anchor), warnings,
-    differs: Boolean(g?.differsAt(base.ref, relToTop)),
+    differs: Boolean(g?.differsAt(base.ref, relToTop)), local: localLink(repo, rel, anchor),
   };
 }
 
@@ -114,17 +127,20 @@ function link({ repo, rel }, parsed, span) {
   const anchor = anchorOf(repo.read(rel), parsed, span, warnings);
   const cite = citeOf(rel, anchor);
   const abs = path.join(repo.root, rel);
+  const local = localLink(repo, rel, anchor);
+  // Without a forge link the local file is the link itself; the repo's own copy stands in when the checkout lacks it.
+  const asLocal = () => local ?? { href: fileHref(abs), title: citeOf(abs, anchor) };
   const g = repo.git;
   if (!g?.remote) {
     if (g?.rawRemote) warnings.push(`unrecognised git host in "${g.rawRemote}", using file:// link`);
-    return { href: `file://${encodeURI(abs)}`, cite, warnings };
+    return { ...asLocal(), cite, warnings };
   }
   const relToTop = path.relative(realpathSync(g.top), realpathSync(abs)).split(path.sep).join('/');
   if (!g.inHead(relToTop)) {
     warnings.push(`file is not committed at HEAD, using file:// link: ${span}`);
-    return { href: `file://${encodeURI(abs)}`, cite, warnings };
+    return { ...asLocal(), cite, warnings };
   }
-  return { href: blobUrl(g.remote, g.ref, relToTop, anchor), cite, warnings };
+  return { href: blobUrl(g.remote, g.ref, relToTop, anchor), cite, warnings, local };
 }
 
 /** The file a code span names, without its `::symbol`, `:line` or `#L` suffix. */
@@ -179,7 +195,7 @@ const moduleOf = (file) => {
 /**
  * A module-qualified symbol (`rules::for_languages`) as a file-qualified span (`cli/src/rules.rs::for_languages`):
  * first from a cited span of the evidence with that module and symbol, else from the one source file of the primary
- * repo named after the module. Undefined when neither settles it.
+ * repo named after the module that defines the symbol. Undefined when neither settles it.
  * @param {string} span
  * @param {{ repos: object[], citations: string[] }} where
  */
@@ -194,7 +210,9 @@ export function moduleSpan(span, { repos, citations }) {
   });
   if (cited) return cited;
   const repo = repos.find((r) => r.primary);
-  const files = repo ? repo.listFiles().filter((f) => moduleOf(f) === mod && SOURCE_EXTENSIONS.has(f.split('.').at(-1)) && repo.exists(f)) : [];
+  // A test file is often named after the module it tests, so a module file counts only when it defines the symbol.
+  const files = repo ? repo.listFiles().filter((f) => moduleOf(f) === mod && SOURCE_EXTENSIONS.has(f.split('.').at(-1)) && repo.exists(f)
+    && symbolLineIn(f, repo.read(f), last) !== undefined) : [];
   return files.length === 1 ? `${files[0]}${rest}` : undefined;
 }
 

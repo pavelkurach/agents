@@ -287,6 +287,16 @@ test('a link to an id the page does not have is reported', inChrome, async () =>
   assert.deepEqual(lines, ['✗ Intro · link "there" points at #nowhere, which is not on the page [views: 1440 light, 1440 dark, 1024 light, 1024 dark, 390 light, 390 dark]']);
 });
 
+test('an absolutely positioned handle inside a scrolled table cell is not named as a cause of sideways scrolling', inChrome, async () => {
+  const lines = await linesOf('clipped-handle.html');
+  assert.deepEqual(lines, ['✗ Handles · page scrolls sideways: div.slab is 600px wide [views: 390 light, 390 dark]']);
+});
+
+test('a link whose fragment is a malformed escape is reported as not on the page', inChrome, async () => {
+  const lines = await linesOf('malformed-anchor.html');
+  assert.deepEqual(lines, ['✗ Intro · link "there" points at #%zz, which is not on the page [views: 1440 light, 1440 dark, 1024 light, 1024 dark, 390 light, 390 dark]']);
+});
+
 test('a prose table cell narrower than twelve characters is reported on wide views', inChrome, async () => {
   const lines = await linesOf('narrow-cell.html');
 
@@ -309,6 +319,15 @@ test('code outside a code block without its grey pill is reported', inChrome, as
   assert.deepEqual(lines, [
     '✗ Intro · code "bare()" has no grey pill behind it [views: 1440 light, 1440 dark, 1024 light, 1024 dark, 390 light, 390 dark]',
   ]);
+});
+
+test('the CLI fails a page with problems with exit 1 after its failed verdict', inChrome, () => {
+  const run = spawnSync(process.execPath, [path.join(here, '..', 'check.mjs'), fixture('overflow.html'), '--sheet', sheetIn()], {
+    encoding: 'utf8',
+    env: { ...process.env, CHROME_PATH: chrome },
+  });
+
+  assert.deepEqual({ code: run.status, last: run.stdout.trim().split('\n').at(-1) }, { code: 1, last: '✗ check failed: 1 problem' });
 });
 
 test('check.mjs run through a symlinked skill directory still checks the page', inChrome, () => {

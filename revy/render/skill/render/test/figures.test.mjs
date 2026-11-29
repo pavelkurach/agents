@@ -110,7 +110,7 @@ test('a free-form svg without an aria-label warns', async () => {
 
 test('a line starting with a near-miss marker warns naming the exact markers', async () => {
   const { warnings } = await render('# T\n\nAccepted unknown: the shape.\n');
-  assert.deepEqual(warnings, ['"Accepted unknown:" is not a marker, so it is not coloured; start the line with exactly one of "Risk:", "Accepted:", "Blind spot:", "Mitigation:" — plan.md:3']);
+  assert.deepEqual(warnings, ['"Accepted unknown:" is not a marker, so it is not coloured; start the line with exactly one of "Risk:", "Accepted:", "Blind spot:", "Mitigation:", "Drift:" — plan.md:3']);
 });
 
 test('a bare filename that does not resolve is a plain code pill', async () => {

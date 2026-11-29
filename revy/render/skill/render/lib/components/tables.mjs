@@ -1,8 +1,6 @@
 // Table-shaped contracts: an HTTP endpoint, worked examples (given / when / then), and a trace of operations in lanes.
-import { caption, glyph, kindClass, nodeKind } from './kinds.mjs';
+import { caption, glyph, kindClass, nodeKind, scrollTable } from './kinds.mjs';
 import { LINE, t } from './schema.mjs';
-
-const scrollTable = (cls, inner) => `<div class="scroll table-wrap ${cls}-wrap"><table class="${cls}">${inner}</table></div>`;
 
 // --- endpoint -------------------------------------------------------------------------------------------
 
@@ -39,6 +37,8 @@ export const endpoint = {
   }),
   render({ method, path, summary, auth, params, request, responses }, h) {
     if (!responses.some((r) => r.status >= 400)) h.warn('no 4xx or 5xx response; document every failure the call can return', responses[0][LINE]);
+    const hasRequest = Boolean(request?.type || request?.example);
+    if (request && !hasRequest) h.warn('request has neither type nor example; give it one or drop it', request[LINE]);
     const authChip = auth.kind === 'open'
       ? `<span class="ep-auth is-open">${glyph('risk')}no auth: ${h.inline(auth.value)}</span>`
       : `<span class="ep-auth"><span class="glyph" aria-hidden="true">⚿</span>${h.inline(auth.value)}</span>`;
@@ -53,7 +53,7 @@ export const endpoint = {
     return `<div class="ep"><div class="ep-h"><span class="verb">${method}</span><code class="ep-p">${h.esc(path)}</code>${authChip}</div>`
       + `${summary ? `<p class="ep-s">${h.inline(summary)}</p>` : ''}`
       + `${params.length ? scrollTable('ep-t', `<thead><tr><th scope="col">param</th><th scope="col">in</th><th scope="col">type</th><th scope="col"><span class="sr-only">required</span></th><th scope="col">note</th></tr></thead><tbody>${paramRows}</tbody>`) : ''}`
-      + `${request ? `<div class="ep-req"><span class="ep-lbl">request body</span>${bodyOf(request)}</div>` : ''}`
+      + `${hasRequest ? `<div class="ep-req"><span class="ep-lbl">request body</span>${bodyOf(request)}</div>` : ''}`
       + `${scrollTable('ep-t', `<thead><tr><th scope="col">status</th><th scope="col">meaning</th><th scope="col">body</th></tr></thead><tbody>${responseRows}</tbody>`)}</div>`;
   },
 };
@@ -79,7 +79,7 @@ export const examples = {
       const kind = EXAMPLE_KIND[r.kind];
       return `<tr class="ex-${r.kind}${kind === 'plain' ? '' : ` row-k-${kind}`}">`
         + `<td>${r.given ? h.inline(r.given) : '<span class="ex-none">—</span>'}</td>`
-        + `<td>${kind === 'plain' ? '' : glyph(kind)}${h.inline(r.when)}</td><td>${h.inline(r.then)}</td></tr>`;
+        + `<td>${glyph(kind)}${h.inline(r.when)}</td><td>${h.inline(r.then)}</td></tr>`;
     };
     return scrollTable('ex', `<thead><tr><th scope="col">Given</th><th scope="col">When</th><th scope="col">Then</th></tr></thead><tbody>${rows.map(tr).join('')}</tbody>`);
   },
@@ -98,7 +98,7 @@ export const trace = {
   render({ ops, legend }, h) {
     const lanes = [...new Set(ops.map((o) => o.key))];
     const cell = (o, lane) => (o.key === lane
-      ? `<td class="tr-c on ${kindClass(o.kind)}">${o.kind === 'plain' ? '' : glyph(o.kind)}${h.inline(o.op)}</td>`
+      ? `<td class="tr-c on ${kindClass(o.kind)}">${glyph(o.kind)}${h.inline(o.op)}</td>`
       : '<td class="tr-c"></td>');
     const rows = lanes.map((lane) => `<tr><th scope="row">${h.inline(lane)}</th>${ops.map((o) => cell(o, lane)).join('')}</tr>`).join('');
     const key = legend.length

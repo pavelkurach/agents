@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseEvidence } from '../lib/evidence.mjs';
-import { render, tempRepo } from './helpers.mjs';
+import { pushed, render, tempRepo } from './helpers.mjs';
 
 const mermaid = (body, info = '') => `# T\n\n\`\`\`mermaid${info}\n${body}\n\`\`\`\n`;
 const RS = 'pub struct Rule {}\n\npub fn check() {}\n';
@@ -78,6 +78,19 @@ test('a sequence participant naming a term links like a node', async () => {
 
 test('a module path in prose links its module file', async () => {
   const root = tempRepo({ files: { 'src/a.rs': RS }, remote: 'git@github.com:acme/w.git' });
+  const { html } = await render('# T\n\nThen `a::check` runs.\n', { roots: [root] });
+  assert.ok(html.includes('<a class="path" href="https://github.com/acme/w/blob/main/src/a.rs#L3">'));
+});
+
+test('a module path whose only module file lacks the symbol stays plain code without a warning', async () => {
+  const root = tempRepo({ files: { 'tests/a.rs': 'fn other() {}\n' }, remote: 'git@github.com:acme/w.git' });
+  pushed(root);
+  const { html, warnings } = await render('# T\n\nThen `a::check` runs.\n', { roots: [root] });
+  assert.deepEqual({ code: html.includes('<code class="code">a::<wbr>check</code>'), warnings }, { code: true, warnings: [] });
+});
+
+test('a module path links the one module file that defines the symbol', async () => {
+  const root = tempRepo({ files: { 'src/a.rs': RS, 'tests/a.rs': 'fn other() {}\n' }, remote: 'git@github.com:acme/w.git' });
   const { html } = await render('# T\n\nThen `a::check` runs.\n', { roots: [root] });
   assert.ok(html.includes('<a class="path" href="https://github.com/acme/w/blob/main/src/a.rs#L3">'));
 });

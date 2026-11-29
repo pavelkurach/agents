@@ -146,3 +146,18 @@ test('a ledger path outside scratch that resolves nowhere is still reported', as
   const { warnings } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
   assert.deepEqual(warnings, ['evidence: 1 warning about log.md itself', 'evidence: path not found in any --repo and not added in Changes: dist/pele.js — log.md:2']);
 });
+
+test('a path a runtime ledger line names that resolves nowhere is not reported', async () => {
+  const root = tempRepo({ files: { 'a.txt': 'a' }, remote: 'git@github.com:acme/w.git' });
+  pushed(root);
+  const { evidence } = ledgerBeside({}, '## Evidence\nE1 via:runtime `probe/old2/state.json` — exit 1\n');
+  const { warnings } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
+  assert.deepEqual(warnings, []);
+});
+
+test('a path a probe ledger line names that resolves nowhere is shown as plain code', async () => {
+  const root = tempRepo({ files: { 'a.txt': 'a' }, remote: 'git@github.com:acme/w.git' });
+  const { evidence } = ledgerBeside({}, '## Evidence\nE1 via:probe `probe/old2/state.json` — exit 1\n');
+  const { html } = await render('# T\n\nSee E1.\n', { roots: [root], evidence });
+  assert.ok(html.includes('<span class="ev-cite"><code class="code">probe/<wbr>old2/<wbr>state.json</code></span>'));
+});

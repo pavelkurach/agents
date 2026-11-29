@@ -34,7 +34,34 @@ export function parseRepoArgs(args) {
   return repos;
 }
 
-export function openRepo({ alias, root, primary }) {
+/**
+ * `--local-root <path>` or `--local-root <alias>=<path>`: where each repo's local file links point (the reader's own
+ * checkout), the unaliased one for the primary repo; a repo without one keeps its root.
+ * @param {{ alias: string, root: string, primary: boolean }[]} repos @param {string[]} args
+ */
+export function withLocalRoots(repos, args) {
+  const local = new Map();
+  args.forEach((arg) => {
+    const m = /^([A-Za-z0-9_-]+)=(.+)$/.exec(arg);
+    const repo = m ? repos.find((r) => r.alias === m[1]) : repos.find((r) => r.primary);
+    if (!repo) {
+      throw new FatalError(m
+        ? `--local-root ${arg} names no --repo alias; aliases: ${repos.map((r) => r.alias).join(', ')}`
+        : `--local-root ${arg} has no alias and there is no unaliased --repo; write <alias>=<path>`);
+    }
+    if (local.has(repo.alias)) throw new FatalError(`--local-root given twice for --repo ${repo.alias}`);
+    local.set(repo.alias, path.resolve(m ? m[2] : arg));
+  });
+  return repos.map((r) => ({ ...r, local: local.get(r.alias) ?? r.root }));
+}
+
+/** The file `rel` under `dir`, as an absolute path, when it is a file there; else undefined. */
+const fileUnder = (dir, rel) => {
+  const abs = path.join(dir, rel);
+  return abs.startsWith(dir + path.sep) && existsSync(abs) && statSync(abs).isFile() ? abs : undefined;
+};
+
+export function openRepo({ alias, root, primary, local = root }) {
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     throw new FatalError(`--repo ${root} is not a directory`);
   }
@@ -45,10 +72,9 @@ export function openRepo({ alias, root, primary }) {
     root,
     primary,
     git: top ? gitInfo(top) : undefined,
-    exists: (rel) => {
-      const abs = path.join(root, rel);
-      return abs.startsWith(root + path.sep) && existsSync(abs) && statSync(abs).isFile();
-    },
+    exists: (rel) => fileUnder(root, rel) !== undefined,
+    // A missing local file is normal: the local root is the reader's checkout, which may lack it.
+    localFile: (rel) => fileUnder(path.resolve(local), rel),
     read: (rel) => readFileSync(path.join(root, rel), 'utf8'),
     listFiles: () => (files ??= (git(root, ['ls-files']) ?? '').split('\n').filter(Boolean)),
   };

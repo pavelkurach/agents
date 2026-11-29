@@ -65,9 +65,24 @@ test('a linked glossary entry carries the id its terms point at', async () => {
   assert.ok(html.includes('<div id="g-probe"><dt>probe</dt>'));
 });
 
-test('a glossary entry nothing links to has no id', async () => {
+test('a glossary entry nothing links to still carries its id', async () => {
   const { html } = await render(`# T\n\nOne probe.${GLOSSARY}`);
-  assert.ok(html.includes('<div><dt>rule floor</dt>'));
+  assert.ok(html.includes('<div id="g-rule-floor"><dt>rule floor</dt>'));
+});
+
+test('a code-span glossary term named only by a diagram node carries the id the node links to', async () => {
+  const { html } = await render('# T\n\n```mermaid\nflowchart LR\n  A["Role::of"] --> B[x]\n```\n\n## Glossary\n\n- `Role::of`: labels each review\n');
+  assert.deepEqual([html.includes('<a class="node-link node-term" href="#g-role-of">'), html.includes('<div id="g-role-of"><dt>')], [true, true]);
+});
+
+test('two glossary terms with the same slug get distinct ids', async () => {
+  const { html } = await render('# T\n\n## Glossary\n\n- `Role::of`: the function\n- role of: the idea\n');
+  assert.deepEqual([html.includes('<div id="g-role-of"><dt>'), html.includes('<div id="g-role-of-2"><dt>')], [true, true]);
+});
+
+test('a code span that is a code-shaped glossary term links the term and keeps its code pill', async () => {
+  const { html } = await render('# T\n\nThen `Role::of` labels it.\n\n## Glossary\n\n- `Role::of`: labels each review\n');
+  assert.ok(html.includes('<a class="term" href="#g-role-of" title="labels each review"><code class="code">Role::<wbr>of</code></a>'));
 });
 
 test('a glossary under a label inside another section links its terms', async () => {
