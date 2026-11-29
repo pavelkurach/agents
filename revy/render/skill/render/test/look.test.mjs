@@ -55,7 +55,7 @@ test('a glossary list with an item that is not term: definition stays a list', a
   assert.equal(html.includes('<dl class="glossary">'), false);
 });
 
-test('look.order naming the document title, which always comes first, does not warn', async () => {
-  const { warnings } = await render('# The plan\n\nGoal: one line.\n\n## Scope\n\nx\n', { look: { order: ['The plan', 'Scope'] } });
+test('look entries naming sections the document lacks do not warn, so one look file serves many documents', async () => {
+  const { warnings } = await render('# T\n\n## Scope\n\nx\n', { look: { order: ['Nope'], fold: ['Nada'], collapse: ['FAQ'] } });
   assert.deepEqual(warnings, []);
 });

@@ -19,7 +19,7 @@ green with a `✓` disc: the success path, apart from `new` (added).
   "emphasis": ["Risks and accepted unknowns", "exact text to highlight"], "tail": 5, "watermark": "DRAFT" }
 ```
 
-Every field is optional. `order`: h2 titles shown first, in this order; the rest keep their place after them. The h1 title and its lead always open the page, so naming the title here is accepted and changes nothing.
+Every field is optional. `order`: h2 titles shown first, in this order; the rest keep their place after them. The h1 title and its lead always open the page. An `order`, `fold` or `collapse` entry naming a section the document lacks is ignored, so one look file can serve many documents.
 `collapse`: h2 titles whose `###` entries each become a closed disclosure, listed under the section in the side
 navigation (an explanation's FAQ: `"collapse": ["FAQ"]`).
 `fold`: h2 titles drawn closed, their summary a one-line digest (row/item counts, else the first sentence).

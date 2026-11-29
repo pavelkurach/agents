@@ -38,11 +38,6 @@ test('a collapsed section lists its entries in the side navigation', async () =>
   assert.ok(html.includes('<li><a href="#faq">FAQ</a><ol class="toc-sub"><li><a href="#why-two">Why two?</a></li><li><a href="#and-three">And three?</a></li></ol></li>'));
 });
 
-test('a collapse naming no section warns', async () => {
-  const { warnings } = await render(FAQ, { look: { collapse: ['Questions'] } });
-  assert.deepEqual(warnings, ['look.collapse names unknown section "Questions" — look file']);
-});
-
 test('a ### heading in an open section carries its slug id', async () => {
   const { html } = await render(FAQ);
   assert.ok(html.includes('<h3 id="why-two">Why two?</h3>'));

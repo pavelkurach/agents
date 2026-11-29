@@ -186,13 +186,9 @@ test('look watermark renders a ribbon', async () => {
   assert.ok(html.includes('<div class="ribbon" aria-hidden="true">DRAFT</div>'));
 });
 
-test('unknown look titles warn', async () => {
-  const { warnings } = await render(SECTIONS, { look: { order: ['Nope'], fold: ['Nada'], emphasis: ['zzz'] } });
-  assert.deepEqual(warnings, [
-    'look.order names unknown section "Nope" — look file',
-    'look.fold names unknown section "Nada" — look file',
-    'look.emphasis matches no section or text "zzz" — look file',
-  ]);
+test('a look emphasis matching neither a section nor text warns', async () => {
+  const { warnings } = await render(SECTIONS, { look: { emphasis: ['zzz'] } });
+  assert.deepEqual(warnings, ['look.emphasis matches no section or text "zzz" — look file']);
 });
 
 const codes = (t) => segmentProse(t).filter((s) => s.kind === 'code').map((s) => s.text);
