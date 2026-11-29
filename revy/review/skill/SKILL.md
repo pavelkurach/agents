@@ -12,17 +12,18 @@ You coordinate; subagents do the work. Your own actions: resolving the target (`
 owner, and in team mode editing report.md on the owner's word and posting. Reading code, writing code or tests
 and running tests go to a subagent, so your context holds only state and results.
 
-Dispatch each subagent with your harness's mechanism: tell it to read the named brief (in this skill's directory)
-and follow it, with the listed inputs, at its tier. Launch parallel subagents together and wait for each one's
-completion notification before using its result; never poll (sleep, shell loops). A subagent that ends without its
-expected output (rate limit, crash) is dispatched once more with the same brief, told what of its output already
-exists, to redo only what is missing. You alone talk to the owner; subagents run to the end. With no subagent tool
-(this run is itself nested too deep to dispatch), run each brief yourself instead, in the order and with the inputs its
-dispatch names, a parallel wave one brief after another, writing the output each would write; revy-explain likewise.
-Run every command of a brief in that brief's own workspace (`git -C <workspace>`, or `cd` into it); only the fixer's
-brief touches `<repo>`'s checkout. After every fixer, and in that fallback after every brief, confirm
-`git -C <repo> branch --show-current` prints `<branch>` (once set, Target and state); when it does not, the loop
-stops on `wrong branch: <what is checked out>`, as on the fixer's reply (4a step 3).
+Dispatch each subagent with your harness's mechanism: tell it to read the named brief (in this skill's directory) and
+follow it, with the listed inputs, at its tier. Launch parallel subagents together and wait for each one's completion
+notification before using its result; never poll (sleep, shell loops). A subagent that ends without its expected
+output (rate limit, crash) is dispatched once more with the same brief, told what of its output already exists, to
+redo only what is missing. You alone talk to the owner; subagents run to the end. With no subagent tool (this run is
+nested too deep to dispatch), never do a step's work yourself: stop before that step and report a blocker naming the
+step, the subagents it needs, and the fix: run revy-review from a shallower level, or raise
+`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in `settings.json`'s `env` (subagent layers below the main conversation,
+default 3). Every brief runs its commands in its own workspace (`git -C <workspace>`, or `cd` into it); only the
+fixer's brief touches `<repo>`'s checkout. After every fixer, confirm `git -C <repo> branch --show-current` prints
+`<branch>` (Target and state); when it does not, the loop stops on `wrong branch: <what is checked out>`, as on the
+fixer's reply (4a step 3).
 
 | Tier | Model | Roles |
 |---|---|---|
