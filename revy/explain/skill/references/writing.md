@@ -36,7 +36,8 @@ of every section it checked, with exact counts. `corrected` carries over: the re
 its claim from `wrong` to `corrected`.
 
 The **trust line** sums the latest lines: `Trust: N claims · V verified · C corrected by verification · G open`,
-the open count linking to Gaps. G counts the Gaps entries, every `unsettled` claim among them.
+the open count linking to Gaps. G counts the Gaps entries, every `unsettled` claim among them. The trust line is
+outside every count, never a claim itself: it is written last, from the final lines of `log.md` § `Claims`.
 
 ## Presentation
 

@@ -61,10 +61,13 @@ dispatching), and the draft PR carries the spec and the review's final summary. 
 relays; change requests on the open PR run the same loop again. The PR body is a run of marked sections, each with
 one writer that replaces only its own, and every push first checks that the branch is at the worktree's HEAD.
 With `base <branch>` the PR stacks on that branch instead of the default one, and its body says to merge the base's
-PR first. When the base moves (new commits, or its PR merged), § Restack rebases the branch onto it, reaches green,
-force-pushes with a lease, and retargets the PR to the default branch once the base merged. Once the PR is fully
-ready, § Verify as a user runs the plan's as-a-user checks in a local sandbox and records each result, with how to
-reproduce it, in the PR body.
+PR first. A slice answers only for the plan's acceptance criteria its slice column names, and returns a change
+another slice must make as a change request. When the base moves (new commits, or its PR merged), § Restack runs
+at once, even while a question waits: it rebases the branch onto it, reaches green, force-pushes with a lease,
+retargets the PR to the default branch once the base merged, and updates the body's shas. After a conflicted
+restack, the re-review covers only the resolution: the range from the rebase with conflicts unresolved to the new
+head. Once the PR is fully ready, § Verify as a user runs the plan's as-a-user checks in a local sandbox and
+records each result, with how to reproduce it, in the PR body; any push that moves the head marks them stale.
 
 Each run directory, `~/.revy-spec-to-pr/<slug>/`, holds `state.md` (step, input, branch, worktree, base and base
 commit, PR URL and pushed head, verify results, each subagent's result) and the worktree the branch is built in. It
@@ -154,10 +157,10 @@ every decision:
 
 1. **Explain**: revy-explain in `task` mode; the user's questions land in its FAQ until they say they understand.
 2. **Plan**: revy-plan with the explanation as baseline; its questions are relayed to the user, later ones land in the plan's FAQ, until the user approves.
-3. **Implement**: a tree of stacked draft PRs from the plan's Delivery, built without waiting for merges, so the user can test any part of the feature, up to all of it, before merging. A slice is built, in parallel with the other ready ones, once at most one of its `needs` is unmerged and that one has an open PR, which becomes its base. The stage runs while the user is away: a question parks only its slice and the slices that need it, and waits in a batch for the user's return. A slice that needs a change below it gets that PR changed; changes to a PR restack its children; a merge (said by the user, confirmed by `gh`) restacks its children onto the default branch and frees the slices waiting on it. The user gets the stack as a tree, marks PRs ready, merges in that order, and can ask for QA of whatever they name: a slice, a group of slices, or the whole feature, before or after merging. Before any merge, the dispatcher proposes, unasked, verifying each fully ready PR or testable unit from the user's side in a sandbox, and the result reaches the user before they merge; it holds only for the head it ran on.
+3. **Implement**: a tree of stacked draft PRs from the plan's Delivery, built without waiting for merges, so the user can test any part of the feature, up to all of it, before merging. A slice is built, in parallel with the other ready ones, once at most one of its `needs` is unmerged and that one has an open PR, which becomes its base. The stage runs while the user is away: a question parks only its slice and the slices that need it, and waits in a batch for the user's return. A slice that needs a change in any other unmerged slice gets that PR changed, then re-runs its blocked step; changes to a PR restack its children, even while they wait on questions; a merge (said by the user, confirmed by `gh`) restacks its children and every other PR on the default branch onto the new default branch, and frees the slices waiting on it. Whenever two unmerged stack tips exist, a scratch integration worktree merges them all, nothing pushed, so a conflict between siblings becomes a change request before any merge; whole-feature QA runs there. The user gets the stack as a tree, marks PRs ready, merges in that order, and can ask for QA of whatever they name: a slice, a group of slices, or the whole feature, before or after merging. Before any merge, the dispatcher proposes, unasked, verifying each fully ready PR or testable unit from the user's side in a sandbox, and the result reaches the user before they merge; it holds only for the head it ran on, so a moved head is proposed again, and the user may decline.
 
 The coordinator is a pure dispatcher: every other action, a mid-run subtask included, goes to a fresh subagent.
-Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer.
+Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer; a subagent's final message is its one channel back, and the dispatcher waits for completion notifications.
 Each stage's agent runs its skill on the user's behalf from its `SKILL.md`, since the Skill tool refuses
 user-invoked skills in subagents; without a subagent tool, a dispatcher runs each brief itself.
 Progress is checkpointed in `~/.revy-solve-ticket/<slug>/state.md`, so a new session resumes it. Needs revy-explain,

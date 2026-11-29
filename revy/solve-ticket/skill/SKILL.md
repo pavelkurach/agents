@@ -21,7 +21,9 @@ ask for a short result, and relay that.
 - When no subagent tool is available, run each brief yourself per `common/evidence.md` § Exploring.
 - Every brief says: the user is reachable through you; return each question the skill puts to the user, shaped per
   `common/writing.md` § Questions — linking the ticket's explanation where it covers the context — with its
-  recommended default, and end the turn there.
+  recommended default, and end the turn there; return your result as your final message too, since your final
+  message is your one channel to whoever dispatched you. You wait for each completion notification, and read what
+  an agent writes once it has returned.
 - **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and step
   it came from; a questions page goes as its path plus its one-line list. Then resume that same agent with the
   answers through SendMessage, so its context is kept. Its replies go to the user verbatim, with the render path.
@@ -34,8 +36,9 @@ ask for a short result, and relay that.
 - the ticket verbatim and `Stage`;
 - the explanation's and the plan's directories and render paths, and every agent's id;
 - per slice: its name, `needs`, status (`pending` · `in-progress` · `pr-open` · `merged`), base, its
-  revy-spec-to-pr `state.md` path, PR URL, head sha, latest Return, verify result with the head it ran on, and
-  the base move awaiting delivery, if any;
+  revy-spec-to-pr `state.md` path, PR URL, head sha, latest Return, verify result (or `declined`) with the head it
+  ran on, and the base move awaiting delivery, if any;
+- the integration check's last result, with the tip heads it ran on;
 - the **queue**: each unanswered question with the agent that asked and the slices it parks, and each Return the
   user has not seen.
 
@@ -73,38 +76,52 @@ the ready set after every PR opens and every merge. Building every ready slice a
 of the feature, up to all of it, before merging.
 
 A **base move** — a slice's base gets new commits, or its PR merges — goes to that slice's agent as its new
-base: the same branch, or the default branch after a merge. Deliver it when the agent is idle (waiting on an
-answer, or returned), else record it on the slice until the agent next returns; revy-spec-to-pr § Restack places
-it wherever its run stands.
+base: the same branch, or the default branch after a merge. A base move is mechanical and parking holds only a
+slice's decisions, so deliver it at once when the agent is idle (waiting on an answer, or returned), else record
+it on the slice until the agent next returns; revy-spec-to-pr § Restack places it wherever its run stands.
 
 1. **Build**: dispatch one revy-spec-to-pr agent per ready slice, all together, each given the plan path, its slice
-   name and its base. A slice that a merge made ready, on a base other than the default branch, needs that merge in
-   its base: first give the bottom PR of the base's stack a base move onto the default branch (unless item 6
-   already does), and build once the restack reaches the base.
-2. **Relay** each revy-spec-to-pr Return with the stack as a small tree, each PR under the PR it stacks on, so the
-   user sees the merge order.
+   name and its base. A slice that a merge made ready, on a base other than the default branch, builds once that
+   merge's restacks (item 7) reach its base.
+2. **Relay** each revy-spec-to-pr Return with the stack as a small tree, each PR under the PR it stacks on and
+   siblings in the plan's Delivery order, so the user sees the **merge order**: the tree read from its root down.
 3. **Changes** the user asks for on a PR go, with their comments, to that slice's agent per revy-spec-to-pr
    § Changes.
-4. **Change request** from a building slice, naming a PR below it: send it to that PR as in item 3, with the
-   request as the comments; once the restack reaches the requester's base, the requester gets its base move. A
-   request on a merged slice, or one that departs from the approved plan, is a question instead.
+4. **Change request** from a slice, naming any other unmerged slice — below it, above it, or a sibling: send it to
+   that slice's PR as in item 3, with the request as the comments, once that PR is open; the restacks that follow
+   (item 5) reach every PR above it. The requester's answer: when the changed PR is below it, the base move those
+   restacks bring it; otherwise that PR and its new head. A request on a `pending` or `merged` slice, or one that
+   departs from the approved plan, is a question instead.
 5. **Restack**: when a PR's head moves — after changes or its own restack — each child gets the base move,
    siblings together, so the move travels down the tree.
-6. **Merge gate** per PR: the user has said it is merged, and `gh pr view <url> --json state,baseRefName` shows
+6. **Integration check**: whenever two or more unmerged stack tips exist (PRs with no unmerged child) and the tips
+   or their heads changed since the last check, a fast subagent finds conflicts between sibling slices before any
+   merge. It runs `git fetch origin`; creates the scratch worktree `~/.revy-solve-ticket/<slug>/integration/` with
+   `git worktree add --detach <path> origin/<default branch>`, or resets it with
+   `git -C <path> checkout --force --detach origin/<default branch>`; and there runs
+   `git merge --no-edit origin/<tip branch>` per tip in merge order, pushing nothing. On a conflict it records the
+   two slices and the files, runs `git merge --abort`, and goes on with the next tip. It returns each conflict, or
+   `clean`, with the tip heads. Each conflict becomes a change request (item 4) on the later of its two slices in
+   merge order: merge cleanly with the earlier one's PR, in the files named. The worktree goes when the last PR
+   merges, with that slice's (item 7).
+7. **Merge gate** per PR: the user has said it is merged, and `gh pr view <url> --json state,baseRefName` shows
    `MERGED` into the default branch; until then, name it to the user as not merged, and when it merged into another
    branch, ask the user how to proceed. Then mark it `merged`, give each child the base move onto the default
-   branch, dispatch a fast subagent to run `git worktree remove <worktree>` and `git branch -D <branch>` (a squash
-   merge leaves the branch unmerged by ancestry), both from the slice's revy-spec-to-pr `state.md`, and build the
-   slices that became ready.
-7. **Verify as a user**, the pre-merge gate: when a PR is fully ready — built, reviewed, every change and restack
+   branch and every other in-progress or `pr-open` slice on the default branch its base move onto the new
+   default-branch head, so the merge order holds and every review and verification sees current code. Dispatch a
+   fast subagent to run `git worktree remove <worktree>` and `git branch -D <branch>` (a squash merge leaves the
+   branch unmerged by ancestry), both from the slice's revy-spec-to-pr `state.md`, and build the slices that became
+   ready.
+8. **Verify as a user**, the pre-merge gate: when a PR is fully ready — built, reviewed, every change and restack
    done — or a testable unit is (a slice that is a user-facing feature on its own, or the whole feature), propose
    the sandbox verification to the user unasked, as one queued question per `common/writing.md` § Questions: what
    runs, where, and what they will see. On yes, a PR goes to its agent's revy-spec-to-pr § Verify as a user, a
-   unit to the QA subagent below. A result holds for the heads it ran on; once one moves, propose again when the
-   PR is fully ready. A `fail` becomes changes per item 3, its evidence as the comments; the restack that follows
-   (item 5) moves every PR above it, so their results go stale too.
+   unit to the QA subagent below; a declined one is recorded as `declined` for that head. A result holds only for
+   the heads it ran on (revy-spec-to-pr § Verify as a user), so once one moves, propose again before that PR
+   merges. A `fail` becomes changes per item 3, its evidence as the comments.
    **QA** of any scope the user names, any time — a slice, a group of slices, or the whole feature, before or
-   after merging — goes to a fresh subagent. It runs the branches its scope needs, the stack tips covering any
+   after merging — goes to a fresh subagent. The whole unmerged feature runs in the integration worktree (item 6)
+   after a check with no conflict; a smaller scope runs the branches it needs, the stack tips covering any
    unmerged part. Its brief holds the scope's PR URLs, their acceptance criteria and the environment, the only one
    it touches. It finds how to run or deploy in the repo. It returns the commands it ran, where the service runs,
    each criterion as `pass` or `fail` with its evidence, and how to stop what it started.

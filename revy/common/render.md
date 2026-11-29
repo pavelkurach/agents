@@ -19,7 +19,9 @@ node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --e
   --repo <worktree> [--repo <alias>=<worktree>] --link <web-url>@<link-commit>
 ```
 
-A clean document ends the run with `✓ lint clean`. A worktree already removed is rebuilt first, per
+A repository with no link base ([evidence.md](evidence.md) § Recording) gets no `--link`; lint's
+`unrecognised git host` warning names exactly that case, so it is the one warning left as it is. A clean document
+ends the run with `✓ lint clean`. A worktree already removed is rebuilt first, per
 [evidence.md](evidence.md) § Worktrees.
 
 With another renderer, run its lint when it has one, else parse each diagram with `mmdc`.
@@ -32,9 +34,10 @@ list the renderer, it reads `~/.claude/skills/<renderer>/SKILL.md` and follows i
 - `<dir>/log.md` as the evidence ledger (§ `Evidence`);
 - per repository, the studied revision's worktree as its root (`--repo`; [evidence.md](evidence.md) § Worktrees,
   rebuilt when gone; the checkout itself while no revision is fixed yet), with its alias when there are several,
-  and its link base as `<web-url>@<link-commit>` (`--link`; [evidence.md](evidence.md) § Recording);
+  and its link base, when it has one, as `<web-url>@<link-commit>` (`--link`; [evidence.md](evidence.md)
+  § Recording);
 - per repository whose root is a worktree, the user's own checkout as `--local-root [<alias>=]<checkout>`, so
-  open-locally links outlive the worktree;
+  open-locally links outlive the worktree; with no link base, these local links are the page's only code links;
 - each FAQ entry collapsed;
 - the look requests the skill names.
 

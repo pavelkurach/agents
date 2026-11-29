@@ -12,19 +12,26 @@ and hold each step until its **Done** holds. Every other action is a fresh subag
 invoker hands you mid-run: brief it with only the paths it needs, ask for a short result, and relay that. When no
 subagent tool is available, run each brief yourself per `common/evidence.md` § Exploring.
 
-Every brief asks for questions shaped per `common/writing.md` § Questions.
+Every brief asks for questions shaped per `common/writing.md` § Questions, and says: return your result as your
+final message, and ask a question by ending your turn with it, since your final message is your one channel to
+whoever dispatched you. You wait for each completion notification, and read what a subagent writes once it has
+returned.
 
 **Relay**: a subagent cannot reach the user. End your turn with each question or change request it returns,
 headed by the spec, the slice and the step; a questions page goes as its path plus its one-line list. Your invoker
 is the user, or your caller when you run as a subagent. The answer goes back to that same subagent through
-SendMessage, so its context is kept.
+SendMessage, so its context is kept. A change request is answered once the change is in: with a base move, which
+§ Restack places, or with the changed PR and its new head; then the step that returned it runs again, in the same
+subagent while that one is still open.
 
 ## State
 
 The **run directory** `~/.revy-spec-to-pr/<slug>/` holds `state.md` and the worktree, `<repo dir name>/`. The slug
-is ≤ 40 chars in kebab case: `<repo>-<plan slug>-<slice name>` for a plan slice, `<repo>-<file stem>` for a spec
-file, so runs in different repositories never share a run directory. You create `state.md` before step 1, write it
-alone, and update it after every step. It holds:
+is kebab case, ≤ 40 chars: `<repo>-<plan slug>-<slice name>` for a plan slice, `<repo>-<file stem>` for a spec
+file, so runs in different repositories never share a run directory. Over 40, drop the last word of the plan slug
+(or file stem) until it fits or one word is left, then the slice name's the same way, then cut at 40 and trim a
+trailing `-`. A run directory whose `state.md` holds another input is taken: try the slug cut to 38 plus `-2`,
+then `-3`, …. You create `state.md` before step 1, write it alone, and update it after every step. It holds:
 - `Step`: the step or section running, and what remains;
 - the input, the default branch, the branch and the worktree;
 - the **base** (the branch this one is built on: the given one, else the default branch) and the **base commit**
@@ -33,23 +40,24 @@ alone, and update it after every step. It holds:
 - the latest verify results, with the head they ran on;
 - each subagent's id and returned result.
 
-An existing `state.md` is this run: resume from `Step`, go to § Changes when the invoker brings change comments,
-or to § Restack when it brings a new base.
+An existing `state.md` holding this input is this run: resume from `Step`, go to § Changes when the invoker
+brings change comments, or to § Restack when it brings a new base.
 
 ## 1. Implement
 
 Dispatch a fresh implementer, strong model, with the input (plan path and slice name, or spec file path), the
 slug, the run directory, and the branch and worktree `state.md` records, if any. Its brief:
 - the spec is the slice's block in the plan's Delivery section, its name matched ignoring backticks and case, with
-  the signatures, criteria and constraints of the plan it names; a name matching no slice is an error listing the
-  plan's slices; or the spec is the file;
+  the signatures and constraints of the plan it names, and **its criteria**: the rows of the plan's Acceptance and
+  tests section whose slice column names this slice, the only criteria this slice answers for; a name matching no
+  slice is an error listing the plan's slices; or the spec is the file, and its criteria are the file's;
 - with a recorded branch and worktree, work in them; otherwise `git fetch origin`, then
   `git worktree add -b <slug> <run directory>/<repo dir name> origin/<base>`, and `git rev-parse HEAD` there is the
   base commit; an unrecorded branch or worktree of that name already there is an error to return;
 - build exactly the spec: every design decision is the spec's; a gap, or a spec claim the code contradicts,
   comes back as a question;
-- a change the base branch or a PR below it must make (its interface, a bug, a missing piece) comes back as a
-  **change request**: that PR, what, why, and whether it stays within the approved plan;
+- a change another slice must make, in any unmerged PR or slice (its interface, a bug, a missing piece), comes back
+  as a **change request**: that PR or slice, what, why, and whether it stays within the approved plan;
 - told the base moved, `git fetch origin`, resolve `origin/<base>` to the new base commit, run
   `git rebase --autostash --onto <new base commit> <base commit>`, and go on;
 - reach **green**: the spec's behaviour works, its failure paths are tested, and the spec's verify, its tests and
@@ -59,8 +67,8 @@ slug, the run directory, and the branch and worktree `state.md` records, if any.
   proposed split;
 - commit once on the branch: subject = one imperative sentence saying what the change does, specific enough to
   stand alone in `git log` (not "Fix bug", "Phase 1"); a blank line; then a body: the problem, why this approach,
-  its known shortcomings, links to the plan and ticket, and the acceptance criteria verbatim (revy-review's
-  problem gate reads them as its sources); stage only the files it changed; never push;
+  its known shortcomings, links to the plan and ticket, and its criteria verbatim (revy-review's problem gate reads
+  them as its sources, so the review checks only them); stage only the files it changed; never push;
 - return the worktree path, the default branch, the base commit it ends on, the commit sha, each test command with
   its result, and open questions.
 
@@ -90,9 +98,9 @@ The PR body is a run of marked **sections**, in this order, each between `<!-- r
 | Section | Holds | Writer |
 |---|---|---|
 | `stacks-on` | the base's PR URL and "merge that one first"; empty on the default branch | step 3, § Restack |
-| `description` | the open blocking items, when any; the spec; `summary.md` verbatim | step 3 |
+| `description` | the open blocking items, when any; the spec; `summary.md` verbatim | step 3; its shas, § Restack |
 | `changes` | one entry per comment round: what changed and why, the review's verdict, open blocking items | § Changes |
-| `verified` | the as-a-user results and the head they ran on | § Verify as a user |
+| `verified` | the as-a-user results and the head they ran on | § Verify as a user; any push marks it stale |
 
 A writer reads the body with `gh pr view <url> --json body -q .body`, replaces only its own section, adding it in
 order when absent, and writes the result back with `gh pr edit <url> --body-file <body file>`.
@@ -127,7 +135,7 @@ When the invoker brings change comments on the open PR:
 2. When it committed, step 2, with target `<head>..HEAD`.
 3. A fresh PR opener, given the comments and step 2's verdict line and open blocking items, runs `git push`, so the
    same PR updates, rewrites the title per step 3's item 3 with `gh pr edit <url> --title <title>`, appends this
-   round to the `changes` section, and returns the new head sha.
+   round to the `changes` section, marks `verified` stale (§ Verify as a user), and returns the new head sha.
 
 **Done:** every comment is applied or returned to the invoker, the PR's head is the head `state.md` records, and
 the invoker has the Return.
@@ -135,28 +143,39 @@ the invoker has the Return.
 ## Restack
 
 The base moved: it got new commits, or its PR merged. The invoker gives the new base: the same branch, or the
-default branch once the base's PR merged. Where the run stands decides where it goes:
-- step 1 running: to the implementer, which rebases per its brief;
-- later, before the PR opens: here, once the current step is Done, without the push and the retarget;
-- a restack parked on a question: here, superseding it; that question is withdrawn, so tell the invoker.
+default branch once the base's PR merged. A restack is mechanical, so a question waiting on the invoker never
+holds it; where the run stands decides where it goes:
+- step 1's implementer working or waiting on an answer: to it, and it rebases per its brief;
+- another step's subagent running, a review's included: here, once it returns;
+- otherwise: here, at once; before the PR opens, without the push and the retarget. A question still open stays
+  open, its answer applied at the new head; one from a superseded restack is withdrawn, so tell the invoker.
 
 1. Dispatch a fresh restacker, strong model, in the recorded worktree. When a rebase is in progress (a superseded
    one), it runs `git rebase --abort` first; the base commit `state.md` records is still the old one. It runs
    `git fetch origin`, resolves `origin/<new base>` to the new base commit, then
    `git rebase --onto <new base commit> <old base commit>`. It resolves each conflict keeping both sides' intent,
    and where the intent is unclear returns a question with the rebase left in progress. It reaches **green** as
-   in step 1. With a PR open, it runs `git push --force-with-lease=<slug>:<head> origin <slug>`: the one
-   force-push allowed, because the branch is this run's own draft; a rejected push means someone else pushed to
-   the branch, and comes back as a question. When the new base is the default branch, it runs
-   `gh pr edit <url> --base <default branch>` and empties the `stacks-on` section. It
-   returns the new base commit, the new head sha, whether it resolved conflicts or changed code to reach green,
-   and each test command with its result.
-2. When it resolved conflicts or changed code, step 2, with target `<new base commit>..HEAD`; then, with a PR open,
-   a fresh PR opener runs `git push`, so the fix rounds' commits reach the PR, and returns the new head sha.
-3. Record the new base, base commit and head in `state.md`.
+   in step 1. When it resolved conflicts or changed code, it builds the **restack baseline**, the rebase with no
+   conflict resolved, as a commit: `git commit-tree <tree> -p <new base commit> -m "restack baseline"`, the tree
+   being the first line `git merge-tree --write-tree --merge-base <old base commit> <new base commit> <old head>`
+   prints, also when it exits 1 on the conflicts. With a PR open, it runs
+   `git push --force-with-lease=<slug>:<head> origin <slug>`: the one force-push allowed, because the branch is
+   this run's own draft; a rejected push means someone else pushed to the branch, and comes back as a question.
+   When the new base is the default branch, it runs `gh pr edit <url> --base <default branch>`. It returns the new
+   base commit, the new head sha, the restack baseline or `none`, and each test command with its result.
+2. With a restack baseline, step 2, with target `<restack baseline>..HEAD`: that diff holds only the conflict
+   resolutions and the code changed to reach green, so the code reviewed before the restack is not reviewed again,
+   while impact is still traced repo-wide.
+3. With a PR open, a fresh PR opener runs `git push` when step 2 committed, so the fix rounds' commits reach the
+   PR, and updates the body in one write: it empties `stacks-on` on the default branch; in `description`, the old
+   base commit and head become the new ones, and each sha of a commit in `<old base commit>..<old head>` becomes
+   its rebased counterpart's, matched by subject, or gets `(before restack)` when none matches; it marks
+   `verified` stale (§ Verify as a user). It returns the new head sha.
+4. Record the new base, base commit and head in `state.md`.
 
 **Done:** `state.md` records the new base, base commit and head; with a PR open, the PR is on the new base at that
-head; and the invoker has the Return.
+head, its `description` names only current shas or marked ones, and its `verified` is stale or absent; and the
+invoker has the Return.
 
 ## Verify as a user
 
@@ -167,15 +186,17 @@ what a user sees: command output, responses, screenshots.
 
 When the invoker says the PR is fully ready — implemented, reviewed, opened, every change and restack done:
 1. Dispatch a fresh verifier, strong model, in the recorded worktree, with this section, the spec input and the PR
-   URL. Its checks are the slice's as-a-user checks and the sandbox they need, from the plan; for a spec file,
-   ones it derives from the acceptance criteria. It sets up that sandbox locally, its own way, from what the repo
+   URL. Its checks are the as-a-user checks of its criteria (step 1) and the sandbox they need, from the plan; for
+   a spec file, ones it derives from its criteria. It sets up that sandbox locally, its own way, from what the repo
    offers — seed data, fixtures, a local stack — and touches only that sandbox. It runs each check and records
    `pass` or `fail` with its evidence and how to reproduce it. It lists each check it cannot reach locally (it
    needs staging, real credentials, a device) with the setup it proposes. It stops what it started, writes the
    results and the head they ran on as the PR body's `verified` section (step 3), pushes nothing, and returns them.
 2. A `fail` goes to the invoker, whose fix comes back through § Changes.
 
-Results hold for the head they ran on; once the head moves, they are stale.
+**Freshness**: results hold only for the head they ran on. Every push that moves the head of a PR whose body has a
+`verified` section opens that section with `stale: ran on <sha>; the head is now <sha>`, in the same body write,
+and `state.md` marks the results stale; the next Return says so.
 
 **Done:** the PR body's `verified` section holds every check's result for the current head, `state.md`
 records them, and the invoker has them.
