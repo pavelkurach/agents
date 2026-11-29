@@ -16,18 +16,18 @@ ask for a short result, and relay that.
 ## Dispatch and relay
 
 - The user invoked revy-solve-ticket, and you run each stage's skill on their behalf as part of that request. Every
-  brief that runs a skill says so; the agent then reads `~/.claude/skills/<name>/SKILL.md` and follows it, and the
-  Skill tool's refusal of user-invoked skills is expected. Explain, plan and spec-to-pr agents take a strong model.
+  brief that runs a skill says so: a subagent runs a skill by reading the installed skill's SKILL.md and following
+  it; the user's request to you covers it. Explain, plan and spec-to-pr agents take a strong model.
 - With no subagent tool, return the blocker per `common/evidence.md` § Exploring; a subagent's blocker goes to
   the user verbatim.
 - Every brief says: the user is reachable through you; return each question the skill puts to the user, shaped per
   `common/writing.md` § Questions — linking the ticket's explanation where it covers the context — with its
   recommended default, and end the turn there; return your result as your final message too, since your final
-  message is your one channel to whoever dispatched you. You wait for each completion notification, and read what
-  an agent writes once it has returned.
+  message is your one channel to whoever dispatched you. You wait until each agent returns before reading what it
+  writes.
 - **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and step
   it came from; a questions page goes as its path plus its one-line list. Then resume that same agent with the
-  answers through SendMessage, so its context is kept. Its replies go to the user verbatim, with the render path.
+  answers, so its context is kept. Its replies go to the user verbatim, with the render path.
 - An agent that no longer resumes, as in a new session, gives way to a fresh one on the same skill and directory;
   revy-explain and revy-plan resume from their own `Status`, revy-spec-to-pr from its `state.md`.
 
@@ -96,23 +96,20 @@ it on the slice until the agent next returns; revy-spec-to-pr § Restack places 
 5. **Restack**: when a PR's head moves — after changes or its own restack — each child gets the base move,
    siblings together, so the move travels down the tree.
 6. **Integration check**: whenever two or more unmerged stack tips exist (PRs with no unmerged child) and the tips
-   or their heads changed since the last check, a fast subagent finds conflicts between sibling slices before any
-   merge. It runs `git fetch origin`; creates the scratch worktree `~/.revy-solve-ticket/<slug>/integration/` with
-   `git worktree add --detach <path> origin/<default branch>`, or resets it with
-   `git -C <path> checkout --force --detach origin/<default branch>`; and there runs
-   `git merge --no-edit origin/<tip branch>` per tip in merge order, pushing nothing. On a conflict it records the
-   two slices and the files, runs `git merge --abort`, and goes on with the next tip. It returns each conflict, or
-   `clean`, with the tip heads. Each conflict becomes a change request (item 4) on the later of its two slices in
-   merge order: merge cleanly with the earlier one's PR, in the files named. The worktree goes when the last PR
-   merges, with that slice's (item 7).
-7. **Merge gate** per PR: the user has said it is merged, and `gh pr view <url> --json state,baseRefName` shows
-   `MERGED` into the default branch; until then, name it to the user as not merged, and when it merged into another
-   branch, ask the user how to proceed. Then mark it `merged`, give each child the base move onto the default
-   branch and every other in-progress or `pr-open` slice on the default branch its base move onto the new
-   default-branch head, so the merge order holds and every review and verification sees current code. Dispatch a
-   fast subagent to run `git worktree remove <worktree>` and `git branch -D <branch>` (a squash merge leaves the
-   branch unmerged by ancestry), both from the slice's revy-spec-to-pr `state.md`, and build the slices that became
-   ready.
+   or their heads changed since the last check, a subagent on a cheaper model finds conflicts between sibling
+   slices before any merge. In the scratch worktree `~/.revy-solve-ticket/<slug>/integration/`, created or reset
+   detached on the freshly fetched default branch, it merges each tip's remote branch in merge order, pushing
+   nothing. On a conflict it records the two slices and the files, aborts that merge, and goes on with the next
+   tip. It returns each conflict, or `clean`, with the tip heads. Each conflict becomes a change request (item 4)
+   on the later of its two slices in merge order: merge cleanly with the earlier one's PR, in the files named. The
+   worktree goes when the last PR merges, with that slice's (item 7).
+7. **Merge gate** per PR: the user has said it is merged, and the host shows it merged into the default branch;
+   until then, name it to the user as not merged, and when it merged into another branch, ask the user how to
+   proceed. Then mark it `merged`, give each child the base move onto the default branch and every other
+   in-progress or `pr-open` slice on the default branch its base move onto the new default-branch head, so the
+   merge order holds and every review and verification sees current code. Dispatch a subagent on a cheaper model
+   to remove the slice's worktree and force-delete its branch, both from the slice's revy-spec-to-pr `state.md` —
+   force, because a squash merge leaves the branch unmerged by ancestry — and build the slices that became ready.
 8. **Verify as a user**, the pre-merge gate: when a PR is fully ready — built, reviewed, every change and restack
    done — or a testable unit is (a slice that is a user-facing feature on its own, or the whole feature), propose
    the sandbox verification to the user unasked, as one queued question per `common/writing.md` § Questions: what

@@ -8,19 +8,18 @@ What revy-explain adds to `common/evidence.md`. The explained revision is the re
 
 ## Worktrees
 
-Beside the snapshot and named-commit worktrees, a pull request takes two. Read its revisions with
-`gh pr view <n> --json state,baseRefName,headRefOid,mergeCommit,commits`; the head is `headRefOid`. Fetch it
-with `git fetch origin +pull/<n>/head:revy-pr-<n>` (GitLab: `merge-requests/<n>/head`), and `mergeCommit.oid` too
-when the PR is merged. Once a PR is merged, `git merge-base` returns its head, so the base follows the PR's state:
+Beside the snapshot and named-commit worktrees, a pull request takes two. Read its state, base branch, head sha,
+merge commit and commits from the host, and fetch its head, and its merge commit when merged. Once a PR is merged,
+the merge-base of its base branch and head is the head itself, so the base follows the PR's state:
 
 | PR | Base |
 |---|---|
-| open | `git merge-base origin/<baseRefName> <headRefOid>` |
-| merged by a merge commit — one with two parents | `<mergeCommit.oid>^1` |
-| squash- or rebase-merged | the parent of the PR's first commit, `<commits[0].oid>^1` |
+| open | the merge-base of `origin/<base branch>` and the head |
+| merged by a merge commit — one with two parents | that commit's first parent |
+| squash- or rebase-merged | the parent of the PR's first commit |
 
-Record both shas in `Request`, then `git worktree add --detach <dir>/scratch/wt-head <headRefOid>` and
-`git worktree add --detach <dir>/scratch/wt-base <base>`.
+Record both shas in `Request`, and build detached worktrees on them: `<dir>/scratch/wt-head` and
+`<dir>/scratch/wt-base`.
 
 The render resolves paths against the explained revision's worktree, `--repo <dir>/scratch/wt-<name>`; a pull
 request passes `--repo <dir>/scratch/wt-head --repo base=<dir>/scratch/wt-base`.

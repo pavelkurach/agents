@@ -2,9 +2,8 @@
 
 The context a reader needs to review and understand the PR themselves: what changed, why, and what it reaches.
 
-Fetch the PR with the host's CLI (`gh pr view <n> --json title,body,baseRefName,headRefName,files,commits`,
-`gh pr diff <n>`; `glab mr view` / `glab mr diff` on GitLab), and its linked issue. Check out the head and the
-base per [evidence.md](evidence.md) § Worktrees, so symbols resolve on both sides.
+Fetch the PR from its host — title, body, branches, files, commits, diff — and its linked issue. Check out the
+head and the base per [evidence.md](evidence.md) § Worktrees, so symbols resolve on both sides.
 
 ## Enumerate
 

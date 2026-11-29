@@ -10,10 +10,10 @@ Brief each subagent with only what its task needs — the goal, the paths to rea
 capabilities, an output path — and require a short return: the result, how it was verified, open items, risks,
 open questions. Tool output stays inside the subagent. Run independent subagents together. Explorers and
 mechanical quick checks can run on a cheaper model; drafting, verifying, and reviewing need a strong one. When a step
-needs subagents and no subagent tool is available (nesting depth), stop before that step and return it to your
+needs subagents and you cannot start one (the harness's nesting limit), stop before that step and return it to your
 invoker as a blocker: the step, the subagents it needs, and the fix — run this skill from a shallower level, or
-raise `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (default 3) in the environment Claude Code starts with, then
-start a new session. The subagents' work stays theirs.
+raise the harness's subagent nesting limit, which may take effect only in a new session. The subagents' work stays
+theirs.
 
 Inventory capabilities by purpose first: code intelligence (definitions, references, call hierarchy) per language
 touched; the project's own build, run, and test commands; structured and text search. A tool the harness loads on
@@ -35,7 +35,7 @@ For every part the subject touches, record what an owner must know to decide:
 
 | Kind | Record | Source |
 |---|---|---|
-| Rationale | why it is built this way | commit messages (`git log -p`, `git log -L`, `git blame`), PR and issue threads (the host's CLI), ADRs, design docs |
+| Rationale | why it is built this way | commit messages and blame, PR and issue threads, ADRs, design docs |
 | Invariants | each guarantee, and what enforces it — a type, a test, a lock, a check — or that nothing does | the code and its tests |
 | Limits | each bound — size, rate, timeout, concurrency, resource — and what happens past it | the code, config, runtime probes |
 | Intricacies | behaviour that surprises — edge cases, ordering, defaults, implicit coupling, silent fallbacks | reading and probing |
@@ -74,24 +74,23 @@ commits, with no snapshot. A subject read from the local tree is studied at a sn
 To snapshot, freeze the working tree — uncommitted and untracked files included, ignored build output left out — as
 a commit object, touching no ref, branch, or the user's index. It writes only git objects and files under `<dir>`,
 so it fits a brief that leaves the repository untouched. In each repository, from its root, with `<dir>` the
-skill's working directory:
+skill's working directory and `base` the repository's `HEAD`. Stage into a copy of the index, so the user's own
+staging is never touched:
 
 ```sh
-base=$(git rev-parse HEAD)
-idx=$(git rev-parse --git-path index)
 snap=$(
   export GIT_INDEX_FILE="<dir>/scratch/snapshot.index"
-  cp "$idx" "$GIT_INDEX_FILE"
+  cp "$(git rev-parse --git-path index)" "$GIT_INDEX_FILE"
   git add -A
-  git commit-tree "$(git write-tree)" -p "$base" -m "revy snapshot"
+  git commit-tree "$(git write-tree)" -p HEAD -m "revy snapshot"
 )
-rm "<dir>/scratch/snapshot.index"
-git diff --binary "$base" "$snap" > "<dir>/revision.diff"
 ```
 
-`git gc` may prune the unreferenced snapshot commit after two weeks; `revision.diff` on `base` rebuilds it. Record
-in the log: `base`, `snap`, `git status --short`, and the link base (§ Recording). On a clean tree `revision.diff`
-is empty and `snap` has `base`'s tree.
+Then delete the index copy and write the binary diff `base..snap` to `<dir>/revision.diff`.
+
+Garbage collection may prune the unreferenced snapshot commit after two weeks; `revision.diff` on `base` rebuilds
+it. Record in the log: `base`, `snap`, `git status --short`, and the link base (§ Recording). On a clean tree
+`revision.diff` is empty and `snap` has `base`'s tree.
 
 The snapshot is the subject even when another process edits the tree meanwhile: record its time, and snapshot
 again only when a later change touches a file the subject reads.
@@ -99,16 +98,14 @@ again only when a later change touches a file the subject reads.
 ## Worktrees
 
 Probes and other revisions live in worktrees under `<dir>/scratch/`, leaving the user's checkout untouched:
-- The snapshot: `git worktree add --detach <dir>/scratch/wt-local <snap>`. When `snap` is gone,
-  `git worktree add --detach <dir>/scratch/wt-local <base>`, then
-  `git -C <dir>/scratch/wt-local apply <dir>/revision.diff`.
-- A named commit or branch: `git worktree add --detach <dir>/scratch/wt-<name> <rev>`.
+- The snapshot: a detached worktree at `<dir>/scratch/wt-local` on `snap`; when `snap` is gone, on `base` with
+  `revision.diff` applied.
+- A named commit or branch: a detached worktree at `<dir>/scratch/wt-<name>`.
 
-Reuse the main checkout's installed dependencies (`UV_PROJECT_ENVIRONMENT=<repo>/.venv`, a symlinked
-`node_modules`, a shared `CARGO_TARGET_DIR`) with the runner's no-mutation flags (`uv run --no-sync` and
-equivalents). Record the commit each worktree was built from. The render's lint and path checks read the studied
-revision's worktree ([render.md](render.md) § Lint), so remove each worktree (`git worktree remove`) once the
-render is done; a follow-up rebuilds it from the revisions the log records.
+Reuse the main checkout's installed dependencies, running in a mode that leaves them unchanged. Record the commit
+each worktree was built from. The render's lint and path checks read the studied revision's worktree
+([render.md](render.md) § Lint), so remove each worktree once the render is done; a follow-up rebuilds it from the
+revisions the log records.
 
 ## Markers
 
@@ -146,10 +143,9 @@ revision, as `path:L<a>-L<b>`; runtime and absence items cite no lines. An item 
 naming the statement it backs. The document cites items by id.
 
 Per repository, the log also records the **link base**, so the page can link code:
-- the web URL — `git remote get-url origin` as `https://<host>/<owner>/<repo>` — and the host kind (GitHub,
-  GitLab, Bitbucket);
-- the link commit — the studied commit (`base` for a snapshot) when the remote has it (`git branch -r --contains
-  <sha>` prints a branch), else its merge-base with the upstream. A cited file that differs between the link
+- the web URL — `origin` as `https://<host>/<owner>/<repo>` — and the host kind (GitHub, GitLab, Bitbucket);
+- the link commit — the studied commit (`base` for a snapshot) when a remote branch contains it, else its
+  merge-base with the upstream. A cited file that differs between the link
   commit and the studied revision links as it is; the renderer marks it `local differs`; its local link opens
   the user's checkout, which may differ from the studied revision too.
 

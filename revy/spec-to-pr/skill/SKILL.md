@@ -14,13 +14,12 @@ subagent tool, return the blocker per `common/evidence.md` § Exploring.
 
 Every brief asks for questions shaped per `common/writing.md` § Questions, and says: return your result as your
 final message, and ask a question by ending your turn with it, since your final message is your one channel to
-whoever dispatched you. You wait for each completion notification, and read what a subagent writes once it has
-returned.
+whoever dispatched you. You wait until each subagent returns before reading what it writes.
 
 **Relay**: a subagent cannot reach the user. End your turn with each question or change request it returns,
 headed by the spec, the slice and the step; a questions page goes as its path plus its one-line list. Your invoker
-is the user, or your caller when you run as a subagent. The answer goes back to that same subagent through
-SendMessage, so its context is kept. A change request is answered once the change is in: with a base move, which
+is the user, or your caller when you run as a subagent. The answer goes back by resuming that same subagent with
+it, so its context is kept. A change request is answered once the change is in: with a base move, which
 § Restack places, or with the changed PR and its new head; then the step that returned it runs again, in the same
 subagent while that one is still open.
 
@@ -51,15 +50,15 @@ slug, the run directory, and the branch and worktree `state.md` records, if any.
   the signatures and constraints of the plan it names, and **its criteria**: the rows of the plan's Acceptance and
   tests section whose slice column names this slice, the only criteria this slice answers for; a name matching no
   slice is an error listing the plan's slices; or the spec is the file, and its criteria are the file's;
-- with a recorded branch and worktree, work in them; otherwise `git fetch origin`, then
-  `git worktree add -b <slug> <run directory>/<repo dir name> origin/<base>`, and `git rev-parse HEAD` there is the
-  base commit; an unrecorded branch or worktree of that name already there is an error to return;
+- with a recorded branch and worktree, work in them; otherwise create branch `<slug>` on the freshly fetched
+  `origin/<base>` in a new worktree at `<run directory>/<repo dir name>`, whose `HEAD` is the base commit; an
+  unrecorded branch or worktree of that name already there is an error to return;
 - build exactly the spec: every design decision is the spec's; a gap, or a spec claim the code contradicts,
   comes back as a question;
 - a change another slice must make, in any unmerged PR or slice (its interface, a bug, a missing piece), comes back
   as a **change request**: that PR or slice, what, why, and whether it stays within the approved plan;
-- told the base moved, `git fetch origin`, resolve `origin/<base>` to the new base commit, run
-  `git rebase --autostash --onto <new base commit> <base commit>`, and go on;
+- told the base moved, take the freshly fetched `origin/<base>` as the new base commit, rebase the slice's own
+  commits (`<base commit>..HEAD`) onto it, keeping any uncommitted work, and go on;
 - reach **green**: the spec's behaviour works, its failure paths are tested, and the spec's verify, its tests and
   the suites of the packages it touched pass;
 - when the diff exceeds the slice's plan (files outside the slice's `files`, or well over ~1000 changed lines) or
@@ -77,9 +76,10 @@ answered.
 
 ## 2. Review
 
-Run revy-review yourself, in the worktree, with `fix` on the target: `<base commit>..HEAD`, or the one § Changes
-or § Restack names. revy-review is a coordinator whose own subagents do the work, so running it is dispatching. Run
-it through the Skill tool, or from `~/.claude/skills/revy-review/SKILL.md` when the tool does not list it.
+Run revy-review yourself, in the worktree, with `fix` on the target: `<base commit>..HEAD`, from the recorded base
+commit because the remote base branch moves under a stack, or the one § Changes or § Restack names. revy-review is
+a coordinator whose own subagents do the work, so running it is dispatching. Run it by reading the installed
+revy-review skill's SKILL.md and following it.
 revy-review owns the loop and writes its `summary.md` in round 1's review directory. Read from that file: its path;
 every round's `report.md` path; the suspicions' render path (the `explained:` of its `## Open` `suspicion:` lines),
 or `none`; the **open blocking items** (its `## Open` lines marked `[blocking]`), or `none`; its `needs owner:`
@@ -102,25 +102,25 @@ The PR body is a run of marked **sections**, in this order, each between `<!-- r
 | `changes` | one entry per comment round: what changed and why, the review's verdict, open blocking items | § Changes |
 | `verified` | the as-a-user results and the head they ran on | § Verify as a user; any push marks it stale |
 
-A writer reads the body with `gh pr view <url> --json body -q .body`, replaces only its own section, adding it in
-order when absent, and writes the result back with `gh pr edit <url> --body-file <body file>`.
+A writer reads the current body, replaces only its own section, adding it in order when absent, and writes the whole
+body back.
 
-Dispatch a fresh PR opener, fast model, with the worktree path, the base, the spec input, `summary.md`'s path and
+Dispatch a fresh PR opener, cheaper model, with the worktree path, the base, the spec input, `summary.md`'s path and
 the open blocking items. It:
-1. when the base is not the default branch, reads `gh pr view <base> --json url,state`; a `MERGED` base opens
-   nothing and returns `base merged`, and § Restack runs onto the default branch before this step runs again;
+1. when the base is not the default branch, looks up the base branch's PR; a merged one opens nothing and returns
+   `base merged`, and § Restack runs onto the default branch before this step runs again;
 2. writes the title, one imperative sentence in the form of the commit subject, and a body file with the
    `stacks-on` section, when the base is not the default branch, and the `description` section;
-3. compares title and `description` to `git diff <base commit>..HEAD --stat` and the fixer commits' subjects, and
+3. compares title and `description` to the diffstat of `<base commit>..HEAD` and the fixer commits' subjects, and
    writes in any behaviour the fix rounds added or removed;
-4. runs the **branch check**, before this push and every push in § Changes and § Restack: `git rev-parse <slug>`
-   equals the worktree's `git rev-parse HEAD`, else it pushes nothing and returns an error naming both shas;
-   then runs `git push -u origin <slug>`, confirms it with `git ls-remote origin refs/heads/<slug>`, then
-   `gh pr create --draft --base <base> --head <slug> --title <title> --body-file <body file>`;
-5. returns the URL, the pushed head sha, the `gh pr view <url> --json isDraft,baseRefName,headRefOid` output, and
-   the sentence item 3 changed, or `none`.
+4. runs the **branch check**, before this push and every push in § Changes and § Restack: the branch `<slug>` is
+   at the worktree's `HEAD`, else it pushes nothing and returns an error naming both shas; then pushes `<slug>` to
+   `origin`, confirms the remote branch is at the pushed sha, and opens a draft PR from `<slug>` against the base
+   with the title and body;
+5. returns the URL, the pushed head sha, the PR's draft state, base and head as the host reports them, and the
+   sentence item 3 changed, or `none`.
 
-**Done:** that output shows a draft on the base at the pushed head, and `state.md` records the URL and head.
+**Done:** the host shows a draft on the base at the pushed head, and `state.md` records the URL and head.
 
 ## Changes
 
@@ -133,9 +133,9 @@ When the invoker brings change comments on the open PR:
    invoker to decide. Reply text, when asked for, is a Conventional Comment (`<label> [(decorations)]: <subject>`)
    stating the reasoning and the trade-off.
 2. When it committed, step 2, with target `<head>..HEAD`.
-3. A fresh PR opener, given the comments and step 2's verdict line and open blocking items, runs `git push`, so the
-   same PR updates, rewrites the title per step 3's item 3 with `gh pr edit <url> --title <title>`, appends this
-   round to the `changes` section, marks `verified` stale (§ Verify as a user), and returns the new head sha.
+3. A fresh PR opener, given the comments and step 2's verdict line and open blocking items, pushes, so the same PR
+   updates, rewrites the PR title per step 3's item 3, appends this round to the `changes` section, marks
+   `verified` stale (§ Verify as a user), and returns the new head sha.
 
 **Done:** every comment is applied or returned to the invoker, the PR's head is the head `state.md` records, and
 the invoker has the Return.
@@ -151,22 +151,21 @@ holds it; where the run stands decides where it goes:
   open, its answer applied at the new head; one from a superseded restack is withdrawn, so tell the invoker.
 
 1. Dispatch a fresh restacker, strong model, in the recorded worktree. When a rebase is in progress (a superseded
-   one), it runs `git rebase --abort` first; the base commit `state.md` records is still the old one. It runs
-   `git fetch origin`, resolves `origin/<new base>` to the new base commit, then
-   `git rebase --onto <new base commit> <old base commit>`. It resolves each conflict keeping both sides' intent,
-   and where the intent is unclear returns a question with the rebase left in progress. It reaches **green** as
-   in step 1. When it resolved conflicts or changed code, it builds the **restack baseline**, the rebase with no
-   conflict resolved, as a commit: `git commit-tree <tree> -p <new base commit> -m "restack baseline"`, the tree
-   being the first line `git merge-tree --write-tree --merge-base <old base commit> <new base commit> <old head>`
-   prints, also when it exits 1 on the conflicts. With a PR open, it runs
-   `git push --force-with-lease=<slug>:<head> origin <slug>`: the one force-push allowed, because the branch is
-   this run's own draft; a rejected push means someone else pushed to the branch, and comes back as a question.
-   When the new base is the default branch, it runs `gh pr edit <url> --base <default branch>`. It returns the new
-   base commit, the new head sha, the restack baseline or `none`, and each test command with its result.
+   one), it aborts it first; the base commit `state.md` records is still the old one. It takes the freshly fetched
+   `origin/<new base>` as the new base commit and rebases the slice's own commits (`<old base commit>..HEAD`) onto
+   it. It resolves each conflict keeping both sides' intent, and where the intent is unclear returns a question
+   with the rebase left in progress. It reaches **green** as in step 1. When it resolved conflicts or changed code,
+   it builds the **restack baseline**, the rebase with no conflict resolved, as a commit on the new base commit
+   whose tree is the three-way merge of `<old head>` into `<new base commit>` from `<old base commit>`, conflict
+   markers left in. With a PR open, it force-pushes `<slug>` with a lease on the exact last-pushed sha,
+   `--force-with-lease=<slug>:<head>`, since a plain lease once overwrote a foreign commit: the one force-push
+   allowed, because the branch is this run's own draft; a rejected push means someone else pushed to the branch,
+   and comes back as a question. When the new base is the default branch, it retargets the PR to it. It returns
+   the new base commit, the new head sha, the restack baseline or `none`, and each test command with its result.
 2. With a restack baseline, step 2, with target `<restack baseline>..HEAD`: that diff holds only the conflict
    resolutions and the code changed to reach green, so the code reviewed before the restack is not reviewed again,
    while impact is still traced repo-wide.
-3. With a PR open, a fresh PR opener runs `git push` when step 2 committed, so the fix rounds' commits reach the
+3. With a PR open, a fresh PR opener pushes when step 2 committed, so the fix rounds' commits reach the
    PR, and updates the body in one write: it empties `stacks-on` on the default branch; in `description`, the old
    base commit and head become the new ones, and each sha of a commit in `<old base commit>..<old head>` becomes
    its rebased counterpart's, matched by subject, or gets `(before restack)` when none matches; it marks
@@ -180,8 +179,8 @@ invoker has the Return.
 ## Verify as a user
 
 Use the program the way its user does: build and run the actual program in a sandbox, and drive it through its
-real interface — the CLI with real arguments, the HTTP API with real requests, the UI in a browser (headless
-Chrome will do), a library through a small consumer program. Green tests are step 1's job; the evidence here is
+real interface — the CLI with real arguments, the HTTP API with real requests, the UI in a browser (a headless
+one will do), a library through a small consumer program. Green tests are step 1's job; the evidence here is
 what a user sees: command output, responses, screenshots.
 
 When the invoker says the PR is fully ready — implemented, reviewed, opened, every change and restack done:

@@ -12,10 +12,11 @@ renders the documents, recommending `revy-render`, which implements every form o
 
 With `revy-render`, lint the document before the hand-off and fix every warning it prints on the document — a
 path or symbol not found, a line range off, a diagram that fails to draw. Lint takes the render's own `--repo`,
-`--link`, and `--evidence` (§ Hand-off), so it prints exactly the warnings the render will:
+`--link`, and `--evidence` (§ Hand-off), so it prints exactly the warnings the render will, `<revy-render>` being
+the installed revy-render skill's directory:
 
 ```sh
-node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --evidence <dir>/log.md \
+node <revy-render>/render/render.mjs --lint --plan <document> --evidence <dir>/log.md \
   --repo <worktree> [--repo <alias>=<worktree>] --link <web-url>@<link-commit>
 ```
 
@@ -27,8 +28,8 @@ With another renderer, run its lint when it has one, else parse each diagram wit
 
 ## Hand-off
 
-Dispatch a subagent to invoke the `renderer` skill, writing into `<dir>/render/`. When its Skill tool does not
-list the renderer, it reads `~/.claude/skills/<renderer>/SKILL.md` and follows it. Give it:
+Dispatch a subagent to run the `renderer` skill, writing into `<dir>/render/`: it reads the installed skill's
+SKILL.md and follows it. Give it:
 - the document;
 - `<dir>/log.md` as the evidence ledger (§ `Evidence`);
 - per repository, the studied revision's worktree as its root (`--repo`; [evidence.md](evidence.md) § Worktrees,
