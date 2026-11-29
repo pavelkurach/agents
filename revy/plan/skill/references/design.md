@@ -95,7 +95,10 @@ Every user-visible criterion also carries an **as a user** check: what the user 
 see — a command and its output, a page and what it shows — run against the slice's own code: its PR worktree at
 the recorded head, never the main checkout. Tests in the code prove the code; this proves the
 change works from the user's side before merge. When no sandbox exists for it, the plan proposes one: what it
-contains, how to set it up, and the slice that adds it if it needs code. Propose it to the user in step 4.
+gives — its launch command and ready signal, a read-only health check before driving it, how to drive each
+criterion through the interface a user touches, the side effects to record beside what is visible, where the
+evidence goes, and its teardown — and the slice that adds it if it needs code. A repo-local verification recipe,
+when one exists, is the starting point. Propose it to the user in step 4.
 
 ## Tests
 

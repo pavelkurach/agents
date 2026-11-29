@@ -113,8 +113,13 @@ code has an item in `Evidence`.
 
 Push back once the evidence is in: does the change solve the stated problem, is there a smaller one, does it
 break a consumer or invariant the requester did not know about? Each challenge cites evidence and goes to the
-user. Then lay out the decisions per [design.md](references/design.md); every decision the user owns
-(design.md § Decisions) goes to the user with your recommendation.
+user. Then lay out the decisions per [design.md](references/design.md). For each `one-way` decision, and each
+the evidence leaves contested, dispatch two designers together, briefed with `Problem`, the ledger path, and
+design.md § Decisions — never with the options you hold; each returns its design and what it rejected. A rival
+that beats yours replaces it; the strongest other one fills the Rejected cell; a match is noted `independent
+agreement`. A fork a run can settle — which approach works, how an API behaves, where a limit sits — is settled
+by a prototype in `scratch/`, recorded `via:prototype`, never put to the user. Every decision the user owns
+(design.md § Decisions) then goes to the user with your recommendation.
 
 **Done:** `Decisions` holds every decision with its owner; each challenge and user-owned decision has the
 user's answer; with no challenge, `Decisions` says what you checked.
