@@ -62,10 +62,11 @@ worktree it runs revy-review with that target and `fix`; the target is none — 
 with the default branch — except in § Changes; revy-review owns the loop and writes its `summary.md` in round 1's
 review directory. The reviewer returns, read from that file: its path; every round's `report.md` path; the render
 path of the unconfirmed suspicions' explanation (its `## Open` `suspicion:` lines), or `none`; the open blocking
-items (its `## Open` lines marked blocking), or `none`; and its first line, `verdict: ready`, `verdict: ready after minor
-fixes`, or `verdict: not ready`.
+items (its `## Open` lines marked blocking), or `none`; its `needs owner:` lines, or `none`; and its first line,
+`verdict: ready`, `verdict: ready after minor fixes`, or `verdict: not ready`. Relay each `needs owner:` line as a
+question; an answer that settles a finding goes to a fresh reviewer, which runs step 2 again with it.
 
-**Done:** the reviewer returned all five.
+**Done:** the reviewer returned all six, and every `needs owner:` line has the invoker's answer.
 
 ## 3. Open the PR
 
