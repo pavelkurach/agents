@@ -3,9 +3,11 @@
 Shared by revy-explain and revy-plan. Every question the user asks about a rendered document — later in the same
 session or in a new one — becomes an FAQ entry in that document.
 
-1. **Drift.** Compare the code in scope now with the snapshot in the log ([evidence.md](evidence.md) § Snapshot).
-   When it has moved, tell the user what moved and ask: answer at the snapshot (worktrees rebuilt per
-   evidence.md § Worktrees), or refresh the document first, the way the skill names.
+1. **Drift.** Compare the code in scope now with the studied revision in the log ([evidence.md](evidence.md)
+   § Snapshot). When it has moved, tell the user what moved and ask: answer at the studied revision, the
+   recommended default (worktrees rebuilt per evidence.md § Worktrees), or refresh the document first, the way the
+   skill names. An entry answered at a drifted revision carries a `Drift:` line naming what moved since, each
+   change as `commit <sha>`.
 2. **Evidence.** Answer from the existing ledger first. For what it lacks, dispatch an explorer for exactly that
    question, and record what it found as new ledger lines, continuing the existing ids.
 3. **Entry.** Append a `###` entry to the document's `FAQ` section, oldest first, headed by the question verbatim.

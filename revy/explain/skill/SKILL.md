@@ -21,8 +21,8 @@ You coordinate; subagents do the tool-heavy work, briefed per `common/evidence.m
 ## Shared rules
 
 revy-explain shares its rules with revy-plan in `common/` beside this SKILL.md:
-- `common/evidence.md` — before exploring, and in every explorer's and verifier's brief: snapshot, markers, citations,
-  the ledger, owner's depth, root cause;
+- `common/evidence.md` — before exploring, and in every explorer's and verifier's brief: snapshot, markers,
+  citations, the ledger, owner's depth, root cause;
 - `common/writing.md` — before drafting, and in the verifier's brief: the content rules and the markup contract;
 - `common/faq.md` — when the user asks about an existing explanation;
 - `common/render.md` — before rendering.
@@ -50,11 +50,31 @@ Directory: `~/.revy-explain/explanations/<slug>/`. Slug: a kebab-case noun phras
 | File | Holds |
 |---|---|
 | `explanation.md` | the explanation — content and Mermaid diagrams, citing evidence ids |
-| `log.md` | `Status` (current step, what remains; update it after every step), `Request` (verbatim, mode, scope, the snapshot, the link base), `Evidence` (the ledger, per `common/evidence.md` § Recording) |
+| `log.md` | the run's record, in the skeleton below |
 | `report.md` | `review-report` only: the report, verbatim; several reports are `report-1.md`, `report-2.md`, … |
 | `revision.diff` | the snapshot's uncommitted changes, per `common/evidence.md` § Snapshot |
 | `render/` | the renderer's output |
-| `scratch/` | subagent outputs, worktrees |
+| `scratch/` | subagent outputs, worktrees, probes |
+
+`log.md` keeps these headings, in this order:
+
+```markdown
+## Status
+step 4 done · next: step 5 · verify: round 1 → 4 must-fix · round 2 → 0 must-fix
+
+## Request
+<request verbatim> · mode · scope · the explained revision (snapshot or named shas) · the link base
+
+## Claims
+<section> — claims 12 · verified 11 · wrong 0 · unsettled 1 · corrected 1
+
+## Evidence
+E1 via:lsp src/auth/session.rs:L40-L52 — <what it showed>
+```
+
+Update `Status` after every step. `Claims` holds one line per section, per [writing.md](references/writing.md)
+§ Trust. `Evidence` holds the ledger, every `E<n>` line in the form of `common/evidence.md` § Recording; it stays
+the last heading, so an appended line lands in it.
 
 ## Steps
 
@@ -65,19 +85,23 @@ is a follow-up; ask the user when two fit or the fit is unsure. A match whose `S
 § Follow-ups; any other match resumes from its `Status`.
 
 Pick the mode and write `Request`. Read `renderer` from `~/.revy-explain/config.toml` per `common/render.md`
-§ Renderer. Ask the user, in one batch per `common/writing.md` § Questions, each with your recommended default:
+§ Renderer. When the request leaves something open, ask the user in one batch per `common/writing.md` § Questions,
+each question with your recommended default:
 - what changes what gets explained — which surface, which repository, which of two features sharing a name;
 - when `renderer` is absent: which skill renders explanations, per `common/render.md` § Renderer.
+
+An unambiguous PR or report with `renderer` set leaves nothing open, and goes straight to step 2.
 
 **Done:** mode and scope are fixed, every ambiguity that changes the scope has the user's answer, and
 `renderer` is set.
 
 ### 2. Explore
 
-Snapshot the working tree first, before reading any code, per `common/evidence.md` § Snapshot, recording it in
-`Request`; the owner may keep editing while you work. Every explorer and verifier reads the worktree of the
-explained revision. Then gather evidence per `common/evidence.md` and [evidence.md](references/evidence.md) against
-the mode's **Enumerate** table, dispatching explorers per `common/evidence.md` § Exploring.
+Fix the explained revision first, before reading any code, per `common/evidence.md` § Snapshot and
+[evidence.md](references/evidence.md), recording it in `Request`; the owner may keep editing while you work. Every
+explorer and verifier reads the worktree of the explained revision. Then gather evidence per `common/evidence.md`
+and [evidence.md](references/evidence.md) against the mode's **Enumerate** table, dispatching explorers per
+`common/evidence.md` § Exploring.
 
 **Done:** every row of the mode's Enumerate table and of `common/evidence.md` § Owner's depth has ledger lines
 covering it in full, or a Gaps entry saying what is missing.
@@ -87,44 +111,49 @@ covering it in full, or a Gaps entry saying what is missing.
 Write `explanation.md` per `common/writing.md` and [writing.md](references/writing.md), with the mode's **Body** as
 its body.
 
-**Done:** every section of [writing.md](references/writing.md) § explanation.md is present (Separately and FAQ
-only with entries), or one line says why it is empty; every term is defined where first used; every claim and
-every diagram edge cites an evidence id.
+**Done:** every section of [writing.md](references/writing.md) § explanation.md is present (Separately and FAQ only
+with entries), or one line says why it is empty; every term a cold reader would look up is in the Glossary or
+defined inline at first use (`common/writing.md` § Text); every statement about existing code or behaviour, and
+every diagram edge, cites an evidence id.
 
 ### 4. Verify
 
 Dispatch a fresh verifier with the paths of `explanation.md`, `log.md`, `common/writing.md`, `common/evidence.md`,
-[writing.md](references/writing.md), and the repo root. It:
-- checks every claim and diagram edge against its cited source, and every snippet character for character against
-  the explained revision;
+[writing.md](references/writing.md), the mode's reference file, and the explained revision's worktree. It:
+- checks every claim ([writing.md](references/writing.md) § Trust) against its cited source, and every snippet
+  character for character against the explained revision;
 - runs `common/render.md` § Lint; a failing diagram and every warning that section says to fix is a must-fix;
   when no lint or parser can run, it reports the diagrams unchecked;
-- reads as the cold reader, listing each term used before its definition, each skipped step, each passage breaking
-  `common/writing.md` § Rules;
+- reads as the cold reader, listing each term in neither the Glossary nor defined inline at first use, each
+  skipped step, each passage breaking `common/writing.md` § Rules;
 - tags each finding **must-fix** (wrong or unbacked claim, wrong edge, undefined term, skipped step, failing
-  diagram, lint warning) or **polish**, and each claim `verified`, `wrong`, or `unsettled`.
+  diagram, lint warning) or **polish**, and each claim `verified`, `wrong`, or `unsettled`;
+- writes the exact counts of each section it checked to `log.md` § `Claims`, per
+  [writing.md](references/writing.md) § Trust, and returns them.
 
-Fix every must-fix and each polish item confined to one passage. A fresh verifier re-checks only the changed
-sections; repeat until one returns no must-fix. Round three is the last verifier round: after it, fix and
-self-check the remaining mechanical must-fixes and show the user the rest. Each claim keeps the tag of the latest
-round that checked its section; the trust line counts those tags per [writing.md](references/writing.md)
-§ explanation.md.
+Fix every must-fix and each polish item confined to one passage, then dispatch a fresh verifier on the changed
+sections. Rounds continue while a round returns a must-fix, up to round three. Only after round three do you
+self-check instead: fix each remaining must-fix and check it yourself, and show the user any that needs their
+decision. `Status` records each round's must-fix count.
 
-**Done:** the last verifier returns no must-fix, or after round three each remaining must-fix is fixed and
-self-checked or shown to the user; every `unsettled` claim sits under Gaps; the trust line matches the final tags.
+**Done:** `Status` shows a round with 0 must-fix, or round three followed by each remaining must-fix fixed and
+self-checked or shown to the user; every `unsettled` claim sits under Gaps; the trust line equals the sums of
+`log.md` § `Claims`.
 
 ### 5. Render
 
-Render `explanation.md` per `common/render.md`, with the link bases in `Request` and the look requests in
-[writing.md](references/writing.md) § Presentation.
+Render `explanation.md` per `common/render.md`, with the worktrees as repository roots per
+[evidence.md](references/evidence.md) § Worktrees, the link bases in `Request`, and the look requests in
+[writing.md](references/writing.md) § Presentation. Remove the worktrees once the page check passes.
 
 **Done:** `common/render.md` § Page check passes, and the user has the page path, the Answer line, and the Gaps.
 
 ## Follow-ups
 
 Answer every question the user asks about an explanation per `common/faq.md`. For this skill:
-- refreshing is a new snapshot (step 2), fresh evidence for each ledger item whose cited file moved, and an update
-  of every section citing it; a pull request refreshes per [pull-request.md](references/pull-request.md) § Re-run;
+- refreshing is a new explained revision (step 2), fresh evidence for each ledger item whose cited file moved, and
+  an update of every section citing it; a pull request refreshes per [pull-request.md](references/pull-request.md)
+  § Re-run;
 - new evidence covers the Enumerate rows the question touches, gathered per step 2;
 - a body patch edits `explanation.md` in place;
 - before re-rendering, verify the entry and every changed section (step 4).

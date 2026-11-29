@@ -8,8 +8,9 @@ renderer implements. Each skill's own writing file gives its sections and what i
 ### Shape
 
 - **Picture first.** Shape carries the meaning: a diagram for anything with steps, branches, layers, states, or
-  structure; a table for three or more items sharing fields; a list for two or more items, one item per line —
-  files, symbols, flags, cases, and steps alike — kept out of comma-joined sentences. A cell is a clause. A flow of
+  structure; a table for three or more items sharing fields; a list for three or more items — files, symbols,
+  flags, cases, steps — one item per line. revy-render's lint flags three code spans joined by commas in a
+  sentence; inside a table cell or a glossary line, separate them with middle dots: `a` · `b` · `c`. A flow of
   three or more hops, any branch, a lifecycle, or a layering is a Mermaid diagram, failure edges included; a one-
   or two-step behaviour is a sentence. Prose only for a reason or a trade-off. Any visual, colour, or interaction
   that helps understanding is worth using.
@@ -51,8 +52,10 @@ renderer implements. Each skill's own writing file gives its sections and what i
   tables, and text; each is a glossary term or a cited symbol, so the page can make it interactive.
 - **Plain English.** Refer to things by those names. The ids on the page are evidence ids and the ids a quoted
   source defines (a review report's finding ids); code identifiers, paths, and commands appear as typed. A term a
-  newcomer would look up goes in the glossary, or plain words replace it.
-- A sentence states one thing in under 20 words. A paragraph is at most two sentences.
+  newcomer would look up goes in the glossary, is defined inline at first use, or gives way to plain words. A
+  glossary term counts as defined wherever it appears, since every mention shows its definition on hover.
+- A prose sentence states one thing in under 20 words; a prose paragraph is at most two sentences. A glossary
+  definition, a table cell, and a chunk note are each one clause.
 - **Standalone lines.** Every line stands alone — a popup, a note, a table row read by itself still makes sense.
   Name the thing again instead of "as above", "keep in mind", or a pronoun pointing out of view.
 - Literal words, free of idiom. A hedge appears only where something is genuinely uncertain, and says what.
@@ -69,7 +72,8 @@ renderer implements. Each skill's own writing file gives its sections and what i
 **Show the code a claim turns on** — the branch that decides a flow, the type that shapes data, the contract a
 caller relies on, the line a finding cites. Each snippet of existing code:
 - is copied verbatim from the studied revision, at most about 20 lines, starting and ending at a syntactic
-  boundary — a whole statement, block, or item — with elisions marked `…`;
+  boundary — a whole statement, block, or item — with elisions marked `…`; a located diff shows its whole hunk
+  instead, and a mode that sets its own unit (revy-explain's `code` Walkthrough) follows that unit;
 - is fenced with its location and evidence id (§ Markup contract);
 - sits beside the claim or diagram stage it backs;
 - is followed by notes keyed by cohesive chunk — a guard, a loop, a transformation, a call and its error handling
@@ -82,18 +86,19 @@ caller relies on, the line a finding cites. Each snippet of existing code:
   every edge.
 - **Every reference is a link**, in the forms of § Markup contract — a section, an FAQ entry, a diagram, code,
   evidence, history, an outside document — so the page can make it clickable and hoverable.
-- Backtick every identifier, path, and command.
+- Backtick every identifier, path, and command; a span holding a backtick takes double backticks:
+  ``` `` `missing field` `` ```.
 
 ## Questions
 
-Every question carries its full context: the user switches between many sessions and remembers nothing of this
-one. Name the skill and the task, what is settled so far, why this question is asked now, and what each answer
-changes. What an existing explanation already covers is linked to its section, not re-explained; only what it leaves out
-is explained, with visuals. A batch goes to
-chat when each question stands alone this way in a line or two. When a question needs more than that, the batch becomes a page: `questions-<n>.md` in the skill's working directory, numbered
-per batch. Per question it gives the context first — a diagram, table, or code, per § Rules — then the question,
-the options with their trade-offs, and the recommended default. Render it per `render.md`, then give the user the
-page path plus a one-line list of the questions; the answers come back in chat.
+Every question carries its full context: the user switches between many sessions and remembers nothing of this one.
+Name the skill and the task, what is settled so far, why this question is asked now, and what each answer changes.
+What an existing explanation already covers is linked to its section, not re-explained; only what it leaves out is
+explained, with visuals. A batch goes to chat when each question stands alone this way in a line or two. When a
+question needs more than that, the batch becomes a page: `questions-<n>.md` in the skill's working directory,
+numbered per batch. Per question it gives the context first — a diagram, table, or code, per § Rules — then the
+question, the options with their trade-offs, and the recommended default. Render it per `render.md`, then give the
+user the page path plus a one-line list of the questions; the answers come back in chat.
 
 ## Markup contract
 

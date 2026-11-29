@@ -11,12 +11,15 @@ renders the documents, recommending `revy-render`, which implements every form o
 ## Lint
 
 With `revy-render`, lint the document before the hand-off and fix every warning it prints on the document — a
-path or symbol not found, a line range off, a diagram that fails to draw. A `file is not committed at HEAD`
-warning names a file the snapshot holds uncommitted; it is expected, and the page links that file locally:
+path or symbol not found, a line range off, a diagram that fails to draw. Lint takes the render's own `--repo`,
+`--link`, and `--evidence` (§ Hand-off), so it prints exactly the warnings the render will:
 
 ```sh
-node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --evidence <dir>/log.md
+node ~/.claude/skills/revy-render/render/render.mjs --lint --plan <document> --evidence <dir>/log.md \
+  --repo <worktree> [--repo <alias>=<worktree>] --link <web-url>@<link-commit>
 ```
+
+A clean document ends the run with `✓ lint clean`.
 
 With another renderer, run its lint when it has one, else parse each diagram with `mmdc`.
 
@@ -26,8 +29,9 @@ Dispatch a subagent to invoke the `renderer` skill, writing into `<dir>/render/`
 list the renderer, it reads `~/.claude/skills/<renderer>/SKILL.md` and follows it. Give it:
 - the document;
 - `<dir>/log.md` as the evidence ledger (§ `Evidence`);
-- each repository root, with its alias when there are several, and its link base as `<web-url>@<link-commit>`
-  ([evidence.md](evidence.md) § Recording);
+- per repository, the studied revision's worktree as its root (`--repo`; [evidence.md](evidence.md) § Worktrees,
+  rebuilt when gone; the checkout itself while no revision is fixed yet), with its alias when there are several,
+  and its link base as `<web-url>@<link-commit>` (`--link`; [evidence.md](evidence.md) § Recording);
 - each FAQ entry collapsed;
 - the look requests the skill names.
 

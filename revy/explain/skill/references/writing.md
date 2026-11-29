@@ -11,10 +11,7 @@ markdown becomes the page is § Presentation.
 Sections, in order:
 
 1. **Title + Answer** — a noun-phrase title (≤ 60 chars), the request verbatim, then `Answer:` and the answer in
-   one or two sentences. A reader who stops here leaves with the gist. Then the **trust line**, from the last verify:
-   `Trust: N claims · V verified · C corrected by verification · G open`, the open count linking to Gaps. N counts
-   the final explanation's claims, C those tagged `wrong` in some round and fixed since, V the other `verified`
-   ones, G the Gaps entries, every `unsettled` claim among them.
+   one or two sentences. A reader who stops here leaves with the gist. Then the trust line, per § Trust.
 2. **Map** — one C4 context diagram: the system, its neighbours, the user, and where the subject sits among
    them. Draw it `flowchart TD`, or with at most about four nodes per row, so it fits the page width.
 3. **First principles** — the mental model, built per `common/writing.md` § Shape (First principles).
@@ -27,6 +24,19 @@ Sections, in order:
 9. **Start here** — the one first step to take with this knowledge, doable in minutes: a file to open, a
    command to run, a question to settle with someone.
 10. **FAQ** — present once the user has asked a question: the entries of `common/faq.md`.
+
+## Trust
+
+A **claim** is a sentence, table row, or list item that cites an evidence id, plus each diagram edge.
+
+`log.md` § `Claims` holds one line per section of `explanation.md`, named by its heading (`Answer` for the title
+block): `<section> — claims N · verified V · wrong W · unsettled U · corrected C`. Each verifier replaces the line
+of every section it checked, with exact counts. `corrected` carries over: the replaced line's `corrected` plus its
+`wrong`, since every `wrong` claim is fixed before the next round. After round three, each self-checked fix moves
+its claim from `wrong` to `corrected`.
+
+The **trust line** sums the latest lines: `Trust: N claims · V verified · C corrected by verification · G open`,
+the open count linking to Gaps. G counts the Gaps entries, every `unsettled` claim among them.
 
 ## Presentation
 

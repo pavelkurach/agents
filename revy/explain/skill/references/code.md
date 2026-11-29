@@ -20,7 +20,7 @@ The reader leaves able to change it safely.
 1. **Placement** — a flowchart: callers → subject → callees, each edge a verb.
 2. **Structure** — a diagram of its parts: types, functions, and the calls and data between them.
 3. **Walkthrough** — the code in reading order, as whole units — a function, a type, an impl — split only at
-   syntactic boundaries. The 20-line snippet bound does not apply here; notes per `common/writing.md` § Code.
+   syntactic boundaries; each unit is one snippet, with notes per `common/writing.md` § Code.
 4. **Data through it** — a sequence or flowchart tracing one concrete input to its output.
 5. **Branches** — a table: condition, an input that takes it, the result.
 6. **Tests** — a table: test, what it covers; the branches where no test was found, with the search.

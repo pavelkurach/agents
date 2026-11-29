@@ -21,9 +21,10 @@ fix — goes to a fresh subagent too, briefed with only what it needs; you relay
 - Every brief says: the user is reachable through you; return each question the skill puts to the user, shaped per
   `common/writing.md` § Questions — linking the ticket's explanation where it covers the context — with its
   recommended default, and end the turn there.
-- **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and
-  step it came from; a questions page (`common/writing.md` § Questions) goes as its path plus its one-line list.
-  Then resume that same agent with the answers through SendMessage, so its context is kept. Its replies go to the user verbatim, with the render path.
+- **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and step
+  it came from; a questions page (`common/writing.md` § Questions) goes as its path plus its one-line list. Then
+  resume that same agent with the answers through SendMessage, so its context is kept. Its replies go to the user
+  verbatim, with the render path.
 - An agent that no longer resumes, as in a new session, gives way to a fresh one on the same skill and directory;
   revy-explain and revy-plan resume from their own `Status`.
 

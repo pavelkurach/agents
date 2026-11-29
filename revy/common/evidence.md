@@ -63,9 +63,13 @@ breaks. Each hop is proven; an unproven hop is an open item.
 
 ## Snapshot
 
-Before reading any code, freeze the working tree — uncommitted and untracked files included, ignored build output
-left out — as a commit object, touching no ref, branch, or the user's index. In each repository, from its root,
-with `<dir>` the skill's working directory:
+Fix the revision under study before reading any code, and record it in the log under the heading the skill names. A
+request that names its revisions — a PR's base and head, the commit a review report reviewed — is studied at those
+commits, with no snapshot. A subject read from the local tree is studied at a snapshot.
+
+To snapshot, freeze the working tree — uncommitted and untracked files included, ignored build output left out — as
+a commit object, touching no ref, branch, or the user's index. In each repository, from its root, with `<dir>` the
+skill's working directory:
 
 ```sh
 base=$(git rev-parse HEAD)
@@ -81,8 +85,8 @@ git diff --binary "$base" "$snap" > "<dir>/revision.diff"
 ```
 
 `git gc` may prune the unreferenced snapshot commit after two weeks; `revision.diff` on `base` rebuilds it. Record
-in the log, under the heading the skill names: `base`, `snap`, `git status --short`, and the link base
-(§ Recording). On a clean tree `revision.diff` is empty and `snap` has `base`'s tree.
+in the log: `base`, `snap`, `git status --short`, and the link base (§ Recording). On a clean tree `revision.diff`
+is empty and `snap` has `base`'s tree.
 
 ## Worktrees
 
@@ -94,8 +98,9 @@ Probes and other revisions live in worktrees under `<dir>/scratch/`, leaving the
 
 Reuse the main checkout's installed dependencies (`UV_PROJECT_ENVIRONMENT=<repo>/.venv`, a symlinked
 `node_modules`, a shared `CARGO_TARGET_DIR`) with the runner's no-mutation flags (`uv run --no-sync` and
-equivalents). Record the commit each worktree was built from. Remove a worktree (`git worktree remove`) once the
-last step that reads it is done; a follow-up rebuilds it from the snapshot.
+equivalents). Record the commit each worktree was built from. The render's lint and path checks read the studied
+revision's worktree ([render.md](render.md) § Lint), so remove each worktree (`git worktree remove`) once the
+render is done; a follow-up rebuilds it from the revisions the log records.
 
 ## Markers
 
@@ -127,9 +132,10 @@ forms of [writing.md](writing.md) § Markup contract. Also:
 ## Recording
 
 Each item under `log.md` § `Evidence` is one line, `E<n> via:<marker> <citation> — <what it showed>`, the ` — `
-separating the citation from what it showed. A runtime item gives the command and its output. A code citation
-records its lines in the studied revision, as `path:L<a>-L<b>`; runtime and absence items cite no lines. An item
-may end `| backs: <statement>`, naming the statement it backs. The document cites items by id.
+separating the citation from what it showed. The renderer's ledger is exactly the lines of this form under that
+heading. A runtime item gives the command and its output. A code citation records its lines in the studied
+revision, as `path:L<a>-L<b>`; runtime and absence items cite no lines. An item may end `| backs: <statement>`,
+naming the statement it backs. The document cites items by id.
 
 Per repository, the log also records the **link base**, so the page can link code:
 - the web URL — `git remote get-url origin` as `https://<host>/<owner>/<repo>` — and the host kind (GitHub,
