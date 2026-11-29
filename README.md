@@ -55,12 +55,14 @@ ln -s "$PWD/revy/plan/skill" ~/.claude/skills/revy-plan
 ### revy-spec-to-pr
 
 [`revy/spec-to-pr`](revy/spec-to-pr) turns one PR-sized spec, a slice of a revy-plan plan
-(`<plan.md> <slice name>`) or a spec file, into a pull request: a fresh subagent implements it to green and commits,
-a second runs revy-review in `fix` mode on the branch, and the draft PR carries the spec and the review's final summary.
+(`<plan.md> <slice name>`) or a spec file, into a draft pull request: a fresh subagent implements it to green and
+commits, a second runs revy-review in `fix` mode on the branch, and the draft PR carries the spec and the review's
+final summary. The coordinator only dispatches and relays; change requests on the open PR run the same loop again.
 
-Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, branch, commits, review reports, PR URL) and the
-worktree the branch is built in. It returns the PR URL, the explanation of the review's unconfirmed suspicions (or
-`none`), and the review report paths. Needs revy-review (and, for suspicions, revy-explain) installed, plus `gh`.
+Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, input, branch, worktree, each subagent's result)
+and the worktree the branch is built in. It returns the PR URL, the open blocking findings (or `none`), the
+explanation of the review's unconfirmed suspicions (or `none`), the review report paths, and the review's
+`verdict:` line. Needs revy-review (and, for suspicions, revy-explain) installed, plus `gh`.
 
 ```
 ln -s "$PWD/revy/spec-to-pr/skill" ~/.claude/skills/revy-spec-to-pr
@@ -144,8 +146,9 @@ every decision:
 
 1. **Explain**: revy-explain in `task` mode; the user's questions land in its FAQ until they say they understand.
 2. **Plan**: revy-plan with the explanation as baseline; its questions are relayed to the user, later ones land in the plan's FAQ, until the user approves.
-3. **Implement**: wave by wave from the plan's slice graph, one revy-spec-to-pr per slice in parallel; the next wave starts only after the user says the current wave's PRs are merged.
+3. **Implement**: wave by wave from the plan's Delivery, one revy-spec-to-pr per slice in parallel, each opening a draft PR; the next wave starts only after the user says the current wave's PRs are merged and `gh` confirms it.
 
+The coordinator is a pure dispatcher: every other action, a mid-run subtask included, goes to a fresh subagent.
 Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer.
 Progress is checkpointed in `~/.revy-solve-ticket/<slug>/state.md`, so a new session resumes it. Needs revy-explain,
 revy-plan, revy-spec-to-pr and revy-review installed, plus `gh`.

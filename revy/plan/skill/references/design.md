@@ -1,6 +1,7 @@
 # Design
 
-Precise enough that the implementer makes no design decision.
+What the plan's Decisions, Changes, Delivery, and Acceptance and tests sections decide, at the depth that leaves
+the implementer no design decision.
 
 ## Decisions
 
@@ -13,10 +14,17 @@ One table row per decision. A decision needs at least two real alternatives; a s
 - Steelman each rejected option, then name the specific cost that kills it.
 - `one-way`: wire formats, public ids, schema shape, auth boundaries — anything a consumer encodes against.
   Decide every one-way decision now; sort them first.
+- **Owner**: the user owns every one-way decision and every decision that changes scope, user-visible behavior,
+  or who pays a cost; you own the rest.
 - The bar: types carry the invariants and parse at the boundary; the domain's words are the code's words; each
-  rule lives in one place; reuse an existing seam, type, or module before adding one. A decision that misses the
-  bar says why in its cost cell.
-- Improving adjacent code is a scope change: it needs a stated non-goal or an explicit scope line.
+  rule lives in one place; reuse an existing seam, type, or module that meets this bar before adding one.
+- **Plan the best form.** Existing code is no precedent: a pattern that misses the bar is replaced in the code the
+  change edits, never copied; consistency decides only between options that both meet the bar. A decision that
+  misses the bar says why in its cost cell.
+- Improving code the change does not edit is a scope change: it takes a Scope line the user confirmed, or goes
+  under Separately.
+- Solve the problem in `Problem`, now: generality, options, and extension points no requirement needs are cut; a
+  decision that adds one names the requirement that needs it.
 - A decision that contradicts an ADR or documented convention says so in its row.
 
 ## Regime
@@ -62,38 +70,39 @@ Prove the seam, at the smallest cost that proves it:
 - **Reaches the code** — a passing test that already exercises this code through the seam is the proof; cite it.
   Otherwise run a probe through the seam.
 - **Guards the constraint** — for each constraint the plan exists to protect, show a test at the seam goes red
-  on a build that violates it: in a probe worktree under `scratch/`, a throwaway prototype of just enough of the
-  change for the test to run, then the same prototype with the constraint broken — the smallest that shows it,
-  never the full implementation. A seam that stays green against the violation does not guard it.
+  on a build that violates it: a throwaway prototype of just enough of the change for the test to run, then the
+  same prototype with the constraint broken — the smallest that shows it, never the full implementation. A seam
+  that stays green against the violation does not guard it.
 
-Record each run as evidence.
+Every probe and prototype runs inside the project's own test harness, in a worktree of the snapshot under
+`scratch/`, per `common/evidence.md` § Runtime evidence. Record each run as evidence.
 
 ## Acceptance criteria
 
 Criteria restate the behavior change and its edge cases as checks: every given / when / then example maps to a
-criterion, or the plan says why it has none. Each criterion is a plain-English sentence with a `verify`:
+criterion, or the plan says why it has none. Each criterion is a plain-English sentence that is:
 - **falsifiable** — name the observation that would fail it
 - **observable** — an outcome a caller or user sees; an internal mechanism only when it *is* the feature (a
   cache), saying why
 - **not true by construction** — ask what implementation would fail it
-- `verify` is a command that fails when the work is absent (it asserts on the runner's report of *that* test,
-  since filter-based runners pass on a filter matching nothing), or a manual check naming what a person observes
-- `verify` runs at implementation; checks you run while planning are evidence
+
+Its `verify` is a command that fails when the work is absent (it asserts on the runner's report of *that* test,
+since filter-based runners pass on a filter matching nothing), or a manual check naming what a person observes.
+`verify` runs at implementation; checks you run while planning are evidence.
 
 ## Tests
 
 Be pragmatic: full coverage of the change with the fewest tests that give it. Coverage is every behavior
 branch, failure path, and contract the change adds or alters. Every test **earns its place** by protecting
 something the rest of the set does not: it catches a realistic bug, pins a contract a consumer relies on, or
-locks a regression. A test that only moves a coverage number protects nothing.
+locks a regression. Name what each test protects; a test whose only protection is a coverage number, a
+no-crash assertion, or a restatement of the implementation gets a sharper assertion or is dropped.
 
 - **Reuse first**: an existing test that already covers a criterion is cited as-is; an existing test whose
   assertion moves is changed in place; a new test is the last resort.
 - **One behavior per test**, readable top to bottom — arrange, act, assert — with the expected value inline.
 - **Variations of one behavior are rows** of one parametrized test (`rstest`, `pytest.mark.parametrize`, or the
   project's equivalent), so each body stays linear.
-- **Real safety**: name what each test protects. A test asserting only that nothing crashed, or one
-  restating the implementation, protects nothing — drop it or sharpen its assertion.
 - **Each test sits at its cheapest seam**: unit for pure logic, the existing CLI or integration harness for
   wiring — one wiring test per path.
 
@@ -114,18 +123,37 @@ The plan ships as a graph of independently mergeable slices.
   has nowhere else to go.
 - **Smallest atomic**: split only where a reviewer could reject one slice and approve its neighbour; after each
   merge the tree is shippable.
+- **Size**: one concern a reviewer holds in one sitting — about 100 changed lines is typical, about 1000 is too
+  large, and files count too (200 lines across 50 files is too large). Between two cuts, take the smaller.
+  Deleting whole files and output of a trusted automated refactoring tool are exempt, each its own slice.
+- **Cuts**, preferred in order:
+  1. vertical — one caller-visible behavior per slice;
+  2. by owner — files needing different reviewers (schema, config or flag, code) each in their own slice;
+  3. horizontal — only for a contract several slices share, defined once;
+  4. a layer × feature grid when both repeat, each cell a slice.
+- **First caller**: a new API, type, or flag lands in the slice with its first real caller.
+- **Refactor apart**: a move, rename, extraction, or reformat a behavior change needs ships as its own
+  `backward-compatible` slice ahead of it, with no behavior change; a local rename inside code the slice already
+  edits stays. When the code to refactor is untested, the slice before it adds tests for its current behavior.
 - **Mergeability label**: `backward-compatible` · `feature-flag <name>` · `scaffolding (consumed by <slice>)` ·
   `breaking — <what changes for whom>`.
 - **Data migrations** are their own slice, compatible both ways, ahead of their consumer: expand → migrate →
   contract, dropping the old form only after a zero-reader check.
 - **Wide fan-out** of one contract change: expand → migrate caller groups → contract.
 
-Each slice carries: a plain-English name saying what it delivers for a caller, files, `needs` (real ordering edges, including "its
-verify needs that slice's harness"), its verify, its mergeability label, and the exact
-signatures it consumes and provides (named, defined once in the plan's Changes section), and the binding
-constraints it must keep. Each field holding two or more items is a list, one item per line.
+Each slice carries:
+- its name — what it delivers for a caller, in plain English (*Add the `--json` flag*);
+- what works once it merges, in concrete terms (*`check --json` prints one error per file*);
+- its files;
+- `needs` — real ordering edges, including "its verify needs that slice's harness";
+- its verify and its mergeability label;
+- the exact signatures it consumes and provides, each named and defined once in the plan's Changes section;
+- the binding constraints it must keep.
 
 Checks before the draft is done:
 - every `consumes` is `provides`d by a slice reachable through `needs`
 - every criterion is satisfied by exactly one slice
 - every changed file appears in some slice's files; slices sharing a file are ordered or re-cut
+- every `provides` is consumed by a later slice or is user-visible
+- no slice mixes a behavior change with a move, rename, or reformat of other code
+- every slice is within the size guide, or says why it cannot be cut smaller

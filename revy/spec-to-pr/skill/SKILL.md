@@ -7,25 +7,26 @@ argument-hint: "<plan.md> <slice name> | <spec file>"
 
 # revy-spec-to-pr
 
-You are the **dispatcher**: your job is to dispatch three fresh subagents in turn — implementer, reviewer, PR
-opener — relay messages between them and your invoker, and keep `state.md`. Every other action, however small,
-is a subagent's. Each subagent gets only the paths it needs and returns a short result, so no context overloads. A
-subtask the user hands you mid-run — a question to look into, a check, a fix — goes to a fresh subagent too,
-briefed with only what it needs; you relay its result.
+You are the **dispatcher**. Your job is four things: dispatch fresh subagents — implementer, reviewer, PR opener
+— **relay** messages between them and your invoker, keep `state.md`, and hold each step until its **Done** holds.
+Every other action, however small, is a subagent's. Each subagent gets only the paths it needs and returns a short
+result, so no context overloads. A subtask the invoker hands you mid-run — a question to look into, a check, a fix
+— goes to a fresh subagent too, briefed with only what it needs; you relay its result.
 
 A subagent runs a skill through the Skill tool; when the tool does not list it, it reads
 `~/.claude/skills/<name>/SKILL.md` and follows it.
 
-**Relay**: a subagent cannot reach the user. A question it returns goes to your invoker — the user, or your caller
-when you run as a subagent, by ending your turn with it — and the answer goes back to that same subagent through
-SendMessage, so its context is kept.
+**Relay**: a subagent cannot reach the user. A question it returns — or a questions page per
+`common/writing.md` § Questions, as its path plus the one-line list — goes to your invoker, naming the spec, the slice, and the step it came from: the user, or your
+caller when you run as a subagent, by ending your turn with it. The answer goes back to that same subagent
+through SendMessage, so its context is kept.
 
 ## State
 
 Slug, ≤ 40 chars in kebab case: `<plan slug>-<slice name>` for a plan slice, the file's stem for a spec file.
 Directory: `~/.revy-spec-to-pr/<slug>/`. Its `state.md` holds `Step` (the current step and what remains; update it
 after every step), the input, the branch, the worktree, each subagent's id and its returned result. An existing
-`state.md` is this run: resume from `Step`.
+`state.md` is this run: resume from `Step`, or go to § Changes when the invoker brings change comments.
 
 ## 1. Implement
 
@@ -34,14 +35,18 @@ slug, the directory, and the branch and worktree `state.md` records, if any. Its
 - the spec is the slice's block in the plan's Delivery section, with the signatures, criteria and constraints of
   the plan it names; a name matching no slice is an error listing the plan's slices; or the spec is the file;
 - with a recorded branch and worktree, work in them; otherwise `git fetch origin`, then
-  `git worktree add -b <slug> <directory>/<repo dir name> origin/<default branch>` — the worktree keeps the
-  repository's name because revy-review names its review directory after it; an unrecorded branch or worktree of
-  that name already there is an error to return;
+  `git worktree add -b <slug> <directory>/<repo dir name> origin/<default branch>`; an unrecorded branch or
+  worktree of that name already there is an error to return;
 - build exactly the spec: every design decision is the spec's; a gap, or a spec claim the code contradicts,
   comes back as a question;
-- reach **green** per AGENTS.md § Implementation Completion — the spec's verify and tests, plus the suites of
-  the packages it touched;
-- commit once on the branch: subject = the spec's goal, body = its acceptance criteria verbatim (revy-review's
+- reach **green**: the spec's behaviour works, its failure paths are tested, and the spec's verify, its tests and
+  the suites of the packages it touched pass;
+- when the diff exceeds the slice's plan (files outside the slice's `files`, or well over ~1000 changed lines) or
+  mixes a move, rename or reformat with behaviour, stop without committing and return that as a question with the
+  proposed split;
+- commit once on the branch: subject = one imperative sentence saying what the change does, specific enough to
+  stand alone in `git log` (not "Fix bug", "Phase 1"); a blank line; then a body: the problem, why this approach,
+  its known shortcomings, links to the plan and ticket, and the acceptance criteria verbatim (revy-review's
   problem gate reads them as its sources); stage only the files it changed; never push;
 - return the worktree path, the default branch, the commit sha, each test command with its result, and open
   questions.
@@ -55,16 +60,20 @@ worktree it runs revy-review with that target and `fix`; the target is none — 
 with the default branch — except in § Changes; revy-review owns the loop. It writes revy-review's final summary
 verbatim to `<directory>/review-summary.md` and returns that path, every round's `report.md` path, the render path
 of the unconfirmed suspicions' explanation or `none`, and the blocking findings still open when the loop stopped
-at its round cap, or `none`.
+at its round cap, or `none`; and the summary's `verdict:` line (`ready`, `ready after minor fixes`, or
+`not ready`) with the items that decide it.
 
-**Done:** the reviewer returned all four.
+**Done:** the reviewer returned all five.
 
 ## 3. Open the PR
 
 Dispatch a fresh PR opener, fast model, with the worktree path, the spec input, `review-summary.md`'s path and the
 open blocking findings. It runs `git push -u origin <slug>` and `gh pr create --draft --base <default branch>
---head <slug>`, titled with the spec's goal; the body is the open blocking findings first, when any, then the
-spec, then the summary verbatim. It returns the URL that `gh pr view` shows as an open draft.
+--head <slug>`, titled by one imperative sentence in the form of the commit subject; the body is the open
+blocking findings first, when any, then the spec, then the summary verbatim. Before `gh pr create` it compares
+the title and body to `git diff <default branch>...HEAD --stat` and the fixer commits' subjects, and writes into
+the body any behaviour the fix rounds added or removed. It returns the URL that `gh pr view` shows as an open
+draft, and the sentence it changed, or `none`.
 
 **Done:** the PR opener returned the draft PR's URL.
 
@@ -72,13 +81,18 @@ spec, then the summary verbatim. It returns the URL that `gh pr view` shows as a
 
 When the invoker asks for changes to the open PR, with their comments:
 1. Dispatch a fresh implementer in the recorded worktree and branch, given the comments and the spec input; it
-   applies them, reaches **green**, commits, and returns as in step 1.
+   applies them, reaches **green**, commits, and returns as in step 1. Per comment: one that asks what code
+   means gets clearer code or a why-comment, not a reply; an unclear one comes back as a question; one that
+   conflicts with the spec or a fact it can show is not applied: it returns the comment, its evidence and the
+   trade-off, and the invoker decides. Reply text, when asked for, is a Conventional Comment
+   (`<label> [decorations]: <subject>`) stating the reasoning and the trade-off.
 2. Step 2, with target `<branch head before the change>..HEAD`.
-3. A fresh PR opener runs `git push` to the same branch, so the same PR updates, and returns its URL.
+3. A fresh PR opener compares the PR's title and body to the new diff as in step 3, runs `git push` to the same
+   branch, so the same PR updates, and returns its URL.
 
 **Done:** the PR shows the new commits, and the invoker has the Return.
 
 ## Return
 
 To your invoker: the draft PR's URL; the open blocking findings, stated explicitly, or `none`; the
-suspicions' render path, or `none`; every review `report.md` path.
+suspicions' render path, or `none`; every review `report.md` path; the review's verdict line.

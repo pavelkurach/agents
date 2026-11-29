@@ -5,17 +5,23 @@ truth: explain each finding as written — add none, drop none, re-rate none. Wh
 premise (the cited code is not there, the path cannot be reached), show the contradiction with its evidence ids
 under that finding; the finding stays.
 
-Copy the report verbatim to `<dir>/report.md` — from a path, pasted text, or the PR's review comments — and cite
-it as `report · <finding id>` (`via:report`). Check out the revision it reviewed — its commit, branch, or PR
-head — per `common/evidence.md` § Worktrees, a PR head per evidence.md § Worktrees. When the report names none, use the working tree and say so under Gaps.
+Copy each report verbatim into the directory, per SKILL.md § Files — from a path, pasted text, or the PR's review
+comments — and cite it per [evidence.md](evidence.md) § Citations. Explain the revision each report reviewed: the
+one the invoker names, else the one the report names — a commit, a branch, or a PR head — checked out per
+`common/evidence.md` § Worktrees, a PR head per [evidence.md](evidence.md) § Worktrees. When neither names one,
+explain the snapshot and say so under Gaps.
+
+A request for a report's unconfirmed suspicions (revy-review's `## Suspicions (unconfirmed)` sections) explains
+each suspicion as a finding: its id is `S<k>` in report order, its claim the `###` heading, its check the
+suggested fix.
 
 ## Enumerate
 
 | Enumerate | Scope |
 |---|---|
-| Findings | every finding in the report, in report order — its id, severity, site, and claim, verbatim |
+| Findings | every finding in the report, in report order — its id, severity or Conventional Comments label as the report gives it, site, and claim, verbatim |
 | Sites | the code each finding cites, at the reviewed revision |
-| Flows | the flow each finding runs through, trigger to failure — its entry points, actors, stages, and branches per how-it-works.md § Enumerate |
+| Flows | the flow each finding runs through, trigger to failure — its entry points, actors, stages, and branches per [how-it-works.md](how-it-works.md) § Enumerate |
 | Triggers | the input or sequence that makes each finding bite, as the report states it; reproduced when runnable |
 | Causes | per finding, a deep root cause analysis per `common/evidence.md` § Root cause |
 | Effects | what each finding does to the user, the data, and the consumers |
@@ -23,8 +29,10 @@ head — per `common/evidence.md` § Worktrees, a PR head per evidence.md § Wor
 
 ## Body
 
-1. **At a glance** — a table: finding, severity, site, what breaks in one clause. The Map marks where each
-   finding sits.
+1. **At a glance** — a count line per severity or label, in the report's words (`blocking: 2 · non-blocking: 3`),
+   then a table: finding, its severity or label verbatim (`blocking`, `issue (non-blocking)`, …), site, what
+   breaks in one clause; blocking rows first, then the rest in report order. The Map marks where each finding
+   sits.
 2. **Per finding**, in report order, each under a heading `### <finding id> — <title>`, so every mention of the
    id links to it:
    - the finding, quoted;

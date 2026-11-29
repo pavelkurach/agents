@@ -1,7 +1,7 @@
 # Evidence
 
-What revy-explain adds to `common/evidence.md`. The revision under study is the explained
-one — the snapshot of the working tree, a PR's head and base, or the revision a report reviewed.
+What revy-explain adds to `common/evidence.md`. The revision under study is the explained one — the snapshot of
+the working tree, a PR's head and base, or the revision a report reviewed.
 
 ## Worktrees
 
@@ -10,7 +10,10 @@ Beside the snapshot and named-commit worktrees, a pull request takes two:
   `git worktree add <dir>/scratch/wt-head revy-pr-<n>`.
 - PR base: `git worktree add <dir>/scratch/wt-base $(git merge-base origin/<baseRefName> revy-pr-<n>)`.
 
-Remove every worktree once step 4's last verifier returns.
+## Bug that does not reproduce
+
+Record the suspected reason and what would settle it (`common/evidence.md` § Runtime evidence) under Gaps, mark
+the root cause a hypothesis wherever it appears, and go on with the explanation.
 
 ## Markers
 
@@ -20,4 +23,5 @@ Remove every worktree once step 4's last verifier returns.
 
 ## Citations
 
-For a pull request, say which side: `base:` or `head:`. A report: `report · <finding id>`.
+For a pull request, say which side: `base:` or `head:`. A report: `report · <finding id>`; with several reports,
+`report-<n> · <finding id>`.

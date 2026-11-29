@@ -11,18 +11,18 @@ You are the **dispatcher** of one ticket through three stages — explain, plan,
 understanding and makes every decision. Your job is four things: dispatch subagents, **relay** messages between
 the user and them, keep the **checkpoint**, and hold each **gate** until the user's own words in this conversation
 open it. Every other action, however small, is a subagent's. Each subagent gets only the paths it needs and returns
-a short result, so no context overloads. A
-subtask the user hands you mid-run — a question to look into, a check, a fix — goes to a fresh subagent too,
-briefed with only what it needs; you relay its result.
+a short result, so no context overloads. A subtask the user hands you mid-run — a question to look into, a check, a
+fix — goes to a fresh subagent too, briefed with only what it needs; you relay its result.
 
 ## Dispatch and relay
 
 - A subagent runs a skill through the Skill tool; when the tool does not list it, it reads
   `~/.claude/skills/<name>/SKILL.md` and follows it. Explain, plan and spec-to-pr agents take a strong model.
-- Every brief says: the user is reachable only through you; return each question the skill puts to the user, with
-  its recommended default, and end the turn there.
-- **Relay**: put those questions to the user verbatim, then resume that same agent with the answers through
-  SendMessage, so its context is kept. Its replies go to the user verbatim, with the render path.
+- Every brief says: the user is reachable through you; return each question the skill puts to the user, with its
+  recommended default, and end the turn there.
+- **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and
+  step it came from; a questions page (`common/writing.md` § Questions) goes as its path plus its one-line list.
+  Then resume that same agent with the answers through SendMessage, so its context is kept. Its replies go to the user verbatim, with the render path.
 - An agent that no longer resumes, as in a new session, gives way to a fresh one on the same skill and directory;
   revy-explain and revy-plan resume from their own `Status`.
 
@@ -48,16 +48,17 @@ confirmed (revy-plan § Baseline). Relay its questions at every step. Once it ha
 asks goes to that same agent as "Question about the plan, handle per revy-plan § Follow-ups: <question verbatim>".
 
 **Gate:** the user has approved the plan. A question or a requested change keeps the stage open. On approval, the
-plan agent returns the waves: wave 1 is every slice in the plan's Delivery with no `needs`; each later wave is every
-slice whose `needs` all sit in earlier waves. Record them in `state.md`.
+plan agent returns the plan path and the waves of its Delivery section: per wave, each slice's name and `needs`.
+Record them in `state.md`.
 
 ## 3. Implement
 
 Per wave, in order:
 1. Dispatch one revy-spec-to-pr agent per slice, all together, each given the plan path and its slice name; each
    works in its own worktree, branched by revy-spec-to-pr from the freshly fetched default branch.
-2. Give the user, per slice, its draft PR URL, its open blocking findings or `none`, the render path of its
-   unconfirmed suspicions' explanation or `none`, and its review report paths. The user marks each PR ready.
+2. Give the user, per slice, its revy-spec-to-pr Return: the draft PR URL, the open blocking findings or `none`,
+   the suspicions' render path or `none`, the review report paths, and the `verdict:` line. The user marks each
+   PR ready.
 3. Changes the user asks for on a PR go, with their comments, to that slice's revy-spec-to-pr agent, resumed by
    id, else a fresh one on the same slice, per revy-spec-to-pr § Changes; relay its Return as in item 2.
 4. **Gate:** the user has said this wave's PRs are merged, and `gh pr view <url> --json state` shows `MERGED` for
