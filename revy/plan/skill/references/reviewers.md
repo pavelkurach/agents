@@ -9,8 +9,8 @@ No lens is obligatory. Choose by what the plan touches: a lens whose condition t
 and shape the set to the risk. Beside the table, two kinds are open to you:
 - a **custom lens** for a risk no lens below covers, briefed with its own hunt list;
 - a **quick check**: one question on one patch or section — *does the new criterion "empty input is rejected"
-  contradict the slice that parses arguments?* — with the same brief scoped to that question. A mechanical
-  quick check may run on a lighter model; every other review takes a strong one.
+  contradict the slice that parses arguments?* — with the same brief scoped to that question; model choice per
+  `common/evidence.md` § Exploring.
 
 | Lens | Bears on a plan that | Hunts for |
 |---|---|---|
