@@ -88,7 +88,8 @@ caller relies on, the line a finding cites. Each snippet of existing code:
 
 Every question carries its full context: the user switches between many sessions and remembers nothing of this
 one. Name the skill and the task, what is settled so far, why this question is asked now, and what each answer
-changes. Link any page that covers part of it, and restate what the answer needs from that page. A batch goes to
+changes. What an existing explanation already covers is linked to its section, not re-explained; only what it leaves out
+is explained, with visuals. A batch goes to
 chat when each question stands alone this way in a line or two. When a question needs more than that, the batch becomes a page: `questions-<n>.md` in the skill's working directory, numbered
 per batch. Per question it gives the context first — a diagram, table, or code, per § Rules — then the question,
 the options with their trade-offs, and the recommended default. Render it per `render.md`, then give the user the

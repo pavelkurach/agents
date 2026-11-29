@@ -18,7 +18,8 @@ fix — goes to a fresh subagent too, briefed with only what it needs; you relay
 
 - A subagent runs a skill through the Skill tool; when the tool does not list it, it reads
   `~/.claude/skills/<name>/SKILL.md` and follows it. Explain, plan and spec-to-pr agents take a strong model.
-- Every brief says: the user is reachable through you; return each question the skill puts to the user, with its
+- Every brief says: the user is reachable through you; return each question the skill puts to the user, shaped per
+  `common/writing.md` § Questions — linking the ticket's explanation where it covers the context — with its
   recommended default, and end the turn there.
 - **Relay**: put those questions to the user verbatim, each headed by the ticket, the stage, and the slice and
   step it came from; a questions page (`common/writing.md` § Questions) goes as its path plus its one-line list.
