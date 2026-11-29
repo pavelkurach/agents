@@ -1,6 +1,6 @@
 ---
 name: revy-solve-ticket
-description: Take a ticket from explanation through plan to merged PRs, wave by wave, with the user owning every gate. Invoked as /revy-solve-ticket <ticket>.
+description: Take a ticket from explanation through plan to a tree of stacked PRs, each slice built as soon as its needs allow, with the user owning every gate. Invoked as /revy-solve-ticket <ticket>.
 disable-model-invocation: true
 argument-hint: "<ticket | issue URL | description>"
 ---
@@ -32,9 +32,9 @@ fix — goes to a fresh subagent too, briefed with only what it needs; you relay
 
 `~/.revy-solve-ticket/<slug>/state.md`, the slug a kebab-case noun phrase for the ticket, ≤ 40 chars. It holds the
 ticket verbatim, `Stage`, the explanation's and the plan's directories and render paths, every agent's id, and per
-slice its name, wave, status (`pending` · `in-progress` · `pr-open` · `merged`), PR URL, suspicions render path and
-review report paths. Update it after every step and every relay. An existing `state.md` for this ticket is this
-run: resume from `Stage`.
+slice its name, `needs`, status (`pending` · `in-progress` · `pr-open` · `merged`), base, PR URL, suspicions render
+path and review report paths, and the queued questions. Update it after every step and every relay. An existing
+`state.md` for this ticket is this run: resume from `Stage`.
 
 ## 1. Explain
 
@@ -50,21 +50,48 @@ confirmed (revy-plan § Baseline). Relay its questions at every step. Once it ha
 asks goes to that same agent as "Question about the plan, handle per revy-plan § Follow-ups: <question verbatim>".
 
 **Gate:** the user has approved the plan. A question or a requested change keeps the stage open. On approval, the
-plan agent returns the plan path and the waves of its Delivery section: per wave, each slice's name and `needs`.
-Record them in `state.md`.
+plan agent returns the plan path and the slices of its Delivery section: each slice's name and `needs`. Record
+them in `state.md`.
 
 ## 3. Implement
 
-Per wave, in order:
-1. Dispatch one revy-spec-to-pr agent per slice, all together, each given the plan path and its slice name; each
-   works in its own worktree, branched by revy-spec-to-pr from the freshly fetched default branch.
-2. Give the user, per slice, its revy-spec-to-pr Return: the draft PR URL, the open blocking findings or `none`,
-   the suspicions' render path or `none`, the review report paths, and the `verdict:` line. The user marks each
-   PR ready.
-3. Changes the user asks for on a PR go, with their comments, to that slice's revy-spec-to-pr agent, resumed by
+The user is away while slices build and review, so this stage runs on its own: a question parks only its slice
+and the slices that need it, and every other slice keeps going. Queue each question in `state.md`; when the user
+next speaks, or when nothing else can move, give them every queued question in one batch, each with its full
+context per `common/writing.md` § Questions, and every Return since their last look. The user's gates here are
+marking PRs ready and merging.
+
+A `pending` slice is **ready** when at most one of its `needs` is unmerged and that one is `pr-open`. Its **base**
+is that need's branch, else the default branch. A slice with several unmerged needs waits until all but one merge.
+Recompute the ready set after every PR opens and after every merge. Building every slice up front is what lets the
+user test any part of the feature, up to all of it, before merging.
+
+1. **Build**: dispatch one revy-spec-to-pr agent per ready slice, all together, each given the plan path, its slice
+   name and its base; it works in its own worktree, branched by revy-spec-to-pr from the freshly fetched base. A
+   base branch built before another of the slice's needs merged lacks that change: restack it onto the default
+   branch first.
+2. **Relay**, per PR, its revy-spec-to-pr Return: the draft PR URL, its base, the open blocking findings or `none`,
+   the suspicions' render path or `none`, the review report paths, and the `verdict:` line. Add the stack as a
+   small tree, each PR under the PR it stacks on, so the user sees the merge order. Every PR stays a draft the
+   user marks ready, and the user merges each one.
+3. **Changes** the user asks for on a PR go, with their comments, to that slice's revy-spec-to-pr agent, resumed by
    id, else a fresh one on the same slice, per revy-spec-to-pr § Changes; relay its Return as in item 2.
-4. **Gate:** the user has said this wave's PRs are merged, and `gh pr view <url> --json state` shows `MERGED` for
-   each. Name any PR that is not merged to the user, and hold the gate. Then dispatch a fast subagent to remove
-   the merged slices' worktrees and local branches, both recorded in their `~/.revy-spec-to-pr/<slug>/state.md`.
+4. **Change request** from a building slice, naming a slice below it: send it to that slice's PR as in item 3, with
+   the request as the comments; once the restack reaches the requester's base, tell the requester its base moved.
+   A request on a merged slice, or one that departs from the approved plan's design, is a question instead.
+5. **Restack**: when a PR's branch moves — after changes or its own restack — each child PR's revy-spec-to-pr
+   agent runs revy-spec-to-pr § Restack onto that branch, siblings together, so the move travels down the tree; a
+   child still `in-progress` when its base moves restacks once its PR opens. Relay each Return as in item 2, with
+   its new head sha.
+6. **Gate** per PR: the user has said it is merged, and `gh pr view <url> --json state` shows `MERGED`; until then,
+   name it to the user as not merged. Then mark it `merged`, restack its children onto the default branch,
+   dispatch a fast subagent to remove its worktree and local branch, both recorded in its
+   `~/.revy-spec-to-pr/<slug>/state.md`, and build the slices that became ready.
+7. **QA** when the user asks, through the fresh subagent every subtask gets. Its scope is what the user names — a
+   slice, a group of slices, or the whole feature, before or after merging — and it runs the branches that scope
+   needs, the stack tips covering any unmerged part. Its brief holds the scope's PR URLs, their acceptance criteria
+   and the environment the user named, the only one it touches. It finds how to run or deploy in the repo. It
+   returns the commands it ran, where the service runs, each criterion as `pass` or `fail` with its evidence, and
+   how to stop what it started.
 
 **Done:** every slice's PR is merged, and the user has the list of PR URLs.

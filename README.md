@@ -58,17 +58,20 @@ ln -s "$PWD/revy/plan/skill" ~/.claude/skills/revy-plan
 (`<plan.md> <slice name>`) or a spec file, into a draft pull request: a fresh subagent implements it to green and
 commits, a second runs revy-review in `fix` mode on the branch, and the draft PR carries the spec and the review's
 final summary. The coordinator only dispatches and relays; change requests on the open PR run the same loop again.
+With `base <branch>` the PR stacks on that branch instead of the default one, and its body says to merge the base's
+PR first. When the base moves (new commits, or its PR merged), § Restack rebases the branch onto it, reaches green,
+force-pushes with a lease, and retargets the PR to the default branch once the base merged.
 
-Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, input, branch, worktree, each subagent's result)
-and the worktree the branch is built in. It returns the PR URL, the open blocking findings (or `none`), the
-explanation of the review's unconfirmed suspicions (or `none`), the review report paths, and the review's
-`verdict:` line. Needs revy-review (and, for suspicions, revy-explain) installed, plus `gh`.
+Each run lives in `~/.revy-spec-to-pr/<slug>/`: `state.md` (step, input, branch, worktree, base and base commit,
+each subagent's result) and the worktree the branch is built in. It returns the PR URL, its base, the open blocking
+findings (or `none`), the explanation of the review's unconfirmed suspicions (or `none`), the review report paths,
+and the review's `verdict:` line. Needs revy-review (and, for suspicions, revy-explain) installed, plus `gh`.
 
 ```
 ln -s "$PWD/revy/spec-to-pr/skill" ~/.claude/skills/revy-spec-to-pr
 ```
 
-Invoke as `/revy-spec-to-pr <plan.md> <slice name>` or `/revy-spec-to-pr <spec file>`.
+Invoke as `/revy-spec-to-pr <plan.md> <slice name> [base <branch>]` or `/revy-spec-to-pr <spec file> [base <branch>]`.
 
 ### revy-review
 
@@ -146,7 +149,7 @@ every decision:
 
 1. **Explain**: revy-explain in `task` mode; the user's questions land in its FAQ until they say they understand.
 2. **Plan**: revy-plan with the explanation as baseline; its questions are relayed to the user, later ones land in the plan's FAQ, until the user approves.
-3. **Implement**: wave by wave from the plan's Delivery, one revy-spec-to-pr per slice in parallel, each opening a draft PR; the next wave starts only after the user says the current wave's PRs are merged and `gh` confirms it.
+3. **Implement**: a tree of stacked draft PRs from the plan's Delivery, built without waiting for merges, so the user can test any part of the feature, up to all of it, before merging. A slice is built, in parallel with the other ready ones, once at most one of its `needs` is unmerged and that one has an open PR, which becomes its base. The stage runs while the user is away: a question parks only its slice and waits in a batch for the user's return. A slice that needs a change below it gets that PR changed; changes to a PR restack its children; a merge (said by the user, confirmed by `gh`) restacks its children onto the default branch and frees the slices waiting on it. The user gets the stack as a tree, marks PRs ready, merges in that order, and can ask for QA of whatever they name: a slice, a group of slices, or the whole feature, before or after merging.
 
 The coordinator is a pure dispatcher: every other action, a mid-run subtask included, goes to a fresh subagent.
 Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer.
