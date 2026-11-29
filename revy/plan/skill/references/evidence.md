@@ -1,17 +1,17 @@
 # Evidence
 
-What revy-plan adds to `common/evidence.md`. The revision under study is
-the snapshot of the working tree, recorded in `Problem`.
+What revy-plan adds to `common/evidence.md`.
 
-## Bug: reproduce first
+## Bug
 
-Before exploring, make the failure happen: add a test beside the tests that already cover the code, using their
-fixtures and helpers, and run it per `common/evidence.md` § Runtime evidence. The red test is the first evidence
-item and the first acceptance criterion.
+Right after the snapshot, make the failure happen: add a test beside the tests that already cover the code, using
+their fixtures and helpers, and run it per `common/evidence.md` § Runtime evidence. The red test is the first
+evidence item and the first acceptance criterion.
 
-When it does not reproduce, stop and tell the user the suspected reason and what would settle it.
+When it does not reproduce, ask the user how to proceed, giving the suspected reason and what would settle it
+(`common/evidence.md` § Runtime evidence), with your recommended next move.
 
-Then run a deep root cause analysis per `common/evidence.md` § Root cause, and fix the cause.
+Then trace the root cause per `common/evidence.md` § Root cause. The plan fixes that cause.
 
 ## Enumerate in full
 
@@ -41,8 +41,6 @@ Account for each lane: `affected` (naming what), `unaffected` (with the evidence
 These lanes are the floor. Add a lane for any other area the change can affect — performance, cost,
 accessibility, localization, a downstream team, a deploy pipeline — and account for it the same way.
 
-In `plan.md`, a lane is written by its name as plain text, never as code.
-
 ## Markers
 
 | Marker | Means |
@@ -51,7 +49,11 @@ In `plan.md`, a lane is written by its name as plain text, never as code.
 
 ## Recording
 
-Once the plan is drafted, each ledger line ends `| backs: <statement>`, naming the plan statement it backs.
+Ledger lines go under `log.md` § `Evidence`. Below them, under the same heading, record the owner's depth
+(`common/evidence.md` § Owner's depth) and the orientation (§ Orientation), each claim citing its ledger ids.
+
+Once the plan is drafted, each ledger line the plan cites ends `| backs: <statement>`, naming the plan statement
+it backs.
 
 ## Orientation
 
