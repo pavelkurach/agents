@@ -157,11 +157,12 @@ holds it; where the run stands decides where it goes:
    with the rebase left in progress. It reaches **green** as in step 1. When it resolved conflicts or changed code,
    it builds the **restack baseline**, the rebase with no conflict resolved, as a commit on the new base commit
    whose tree is the three-way merge of `<old head>` into `<new base commit>` from `<old base commit>`, conflict
-   markers left in. With a PR open, it force-pushes `<slug>` with a lease on the exact last-pushed sha,
-   `--force-with-lease=<slug>:<head>`, since a plain lease once overwrote a foreign commit: the one force-push
-   allowed, because the branch is this run's own draft; a rejected push means someone else pushed to the branch,
-   and comes back as a question. When the new base is the default branch, it retargets the PR to it. It returns
-   the new base commit, the new head sha, the restack baseline or `none`, and each test command with its result.
+   markers left in; a merge that reports conflicts still yields that tree, which is the point. With a PR open, it
+   force-pushes `<slug>` with a lease on the exact last-pushed sha, `--force-with-lease=<slug>:<head>`, since a
+   plain lease once overwrote a foreign commit: the one force-push allowed, because the branch is this run's own
+   draft; a rejected push means someone else pushed to the branch, and comes back as a question. When the new base
+   is the default branch, it retargets the PR to it. It returns the new base commit, the new head sha, the restack
+   baseline or `none`, and each test command with its result.
 2. With a restack baseline, step 2, with target `<restack baseline>..HEAD`: that diff holds only the conflict
    resolutions and the code changed to reach green, so the code reviewed before the restack is not reviewed again,
    while impact is still traced repo-wide.

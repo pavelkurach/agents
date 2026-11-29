@@ -1,6 +1,6 @@
 # Follow-ups
 
-Shared by revy-explain and revy-plan. Every question the user asks about a rendered document — later in the same
+Shared by the revy skills. Every question the user asks about a rendered document — later in the same
 session or in a new one — becomes an FAQ entry in that document.
 
 1. **Drift.** Compare the code in scope now with the studied revision in the log ([evidence.md](evidence.md)

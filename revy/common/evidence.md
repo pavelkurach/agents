@@ -1,6 +1,6 @@
 # Evidence
 
-Shared by revy-explain and revy-plan. Evidence is what is true now, proven against the revision under study — the
+Shared by the revy skills. Evidence is what is true now, proven against the revision under study — the
 working tree frozen as a snapshot (§ Snapshot), or another revision the skill names. A claim evidence cannot
 settle is an **open item**: the skill names the section open items go to, and each says what would settle it.
 

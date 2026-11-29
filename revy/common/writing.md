@@ -1,6 +1,6 @@
 # Writing
 
-Shared by revy-explain and revy-plan: the content rules every document follows, and the markup contract any
+Shared by the revy skills: the content rules every document follows, and the markup contract any
 renderer implements. Each skill's own writing file gives its sections and what it asks of the renderer.
 
 ## Rules

@@ -1,6 +1,6 @@
 # Render
 
-Shared by revy-explain and revy-plan: the hand-off of a finished document to its renderer.
+Shared by the revy skills: the hand-off of a finished document to its renderer.
 
 ## Renderer
 
