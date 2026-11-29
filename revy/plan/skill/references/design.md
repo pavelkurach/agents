@@ -91,6 +91,11 @@ Its `verify` is a command that fails when the work is absent (it asserts on the 
 since filter-based runners pass on a filter matching nothing), or a manual check naming what a person observes.
 `verify` runs at implementation; checks you run while planning are evidence.
 
+Every user-visible criterion also carries an **as a user** check: what the user does in a sandbox and what they
+see — a command and its output, a page and what it shows. Tests in the code prove the code; this proves the
+change works from the user's side before merge. When no sandbox exists for it, the plan proposes one: what it
+contains, how to set it up, and the slice that adds it if it needs code. Propose it to the user in step 4.
+
 ## Tests
 
 Be pragmatic: full coverage of the change with the fewest tests that give it. Coverage is every behavior
@@ -147,13 +152,14 @@ Each slice carries:
 - what works once it merges, in concrete terms (*`check --json` prints one error per file*);
 - its files;
 - `needs` — real ordering edges, including "its verify needs that slice's harness";
-- its verify and its mergeability label;
+- its verify, its as-a-user check (or the sandbox it needs), and its mergeability label;
 - the exact signatures it consumes and provides, each named and defined once in the plan's Changes section;
 - the binding constraints it must keep.
 
 Checks before the draft is done:
 - every `consumes` is `provides`d by a slice reachable through `needs`
 - every criterion is satisfied by exactly one slice
+- every user-visible criterion has an as-a-user check a person can run in a named sandbox
 - every changed file appears in some slice's files; slices sharing a file are ordered or re-cut
 - every `provides` is consumed by a later slice or is user-visible
 - no slice mixes a behavior change with a move, rename, or reformat of other code
