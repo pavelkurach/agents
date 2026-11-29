@@ -18,7 +18,8 @@ ask for a short result, and relay that.
 - The user invoked revy-solve-ticket, and you run each stage's skill on their behalf as part of that request. Every
   brief that runs a skill says so; the agent then reads `~/.claude/skills/<name>/SKILL.md` and follows it, and the
   Skill tool's refusal of user-invoked skills is expected. Explain, plan and spec-to-pr agents take a strong model.
-- When no subagent tool is available, run each brief yourself per `common/evidence.md` § Exploring.
+- With no subagent tool, return the blocker per `common/evidence.md` § Exploring; a subagent's blocker goes to
+  the user verbatim.
 - Every brief says: the user is reachable through you; return each question the skill puts to the user, shaped per
   `common/writing.md` § Questions — linking the ticket's explanation where it covers the context — with its
   recommended default, and end the turn there; return your result as your final message too, since your final

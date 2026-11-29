@@ -162,7 +162,7 @@ every decision:
 The coordinator is a pure dispatcher: every other action, a mid-run subtask included, goes to a fresh subagent.
 Subagents cannot reach the user, so the dispatcher relays every question and resumes the same agent with the answer; a subagent's final message is its one channel back, and the dispatcher waits for completion notifications.
 Each stage's agent runs its skill on the user's behalf from its `SKILL.md`, since the Skill tool refuses
-user-invoked skills in subagents; without a subagent tool, a dispatcher runs each brief itself.
+user-invoked skills in subagents; an agent that needs subagents and cannot start one reports a blocker.
 Progress is checkpointed in `~/.revy-solve-ticket/<slug>/state.md`, so a new session resumes it. Needs revy-explain,
 revy-plan, revy-spec-to-pr and revy-review installed, plus `gh`.
 

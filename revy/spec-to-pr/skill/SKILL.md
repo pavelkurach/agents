@@ -9,8 +9,8 @@ argument-hint: "<plan.md> <slice name> | <spec file> [base <branch>]"
 
 You are the **dispatcher**: you dispatch fresh subagents, **relay** between them and your invoker, keep `state.md`,
 and hold each step until its **Done** holds. Every other action is a fresh subagent's, including any subtask the
-invoker hands you mid-run: brief it with only the paths it needs, ask for a short result, and relay that. When no
-subagent tool is available, run each brief yourself per `common/evidence.md` § Exploring.
+invoker hands you mid-run: brief it with only the paths it needs, ask for a short result, and relay that. With no
+subagent tool, return the blocker per `common/evidence.md` § Exploring.
 
 Every brief asks for questions shaped per `common/writing.md` § Questions, and says: return your result as your
 final message, and ask a question by ending your turn with it, since your final message is your one channel to

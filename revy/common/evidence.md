@@ -9,9 +9,10 @@ settle is an **open item**: the skill names the section open items go to, and ea
 Brief each subagent with only what its task needs — the goal, the paths to read, the repo root, the
 capabilities, an output path — and require a short return: the result, how it was verified, open items, risks,
 open questions. Tool output stays inside the subagent. Run independent subagents together. Explorers and
-mechanical quick checks can run on a cheaper model; drafting, verifying, and reviewing need a strong one. When no
-subagent tool is available (nesting depth), run each subagent's brief yourself, in order, with the same model
-choice where you can, writing its output where the subagent would.
+mechanical quick checks can run on a cheaper model; drafting, verifying, and reviewing need a strong one. When a step
+needs subagents and no subagent tool is available (nesting depth), stop before that step and return it to your
+invoker as a blocker: the step, the subagents it needs, and the fix — run this skill from a shallower level, or
+raise `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (default 3) and restart Claude Code. The subagents' work stays theirs.
 
 Inventory capabilities by purpose first: code intelligence (definitions, references, call hierarchy) per language
 touched; the project's own build, run, and test commands; structured and text search. A tool the harness loads on
