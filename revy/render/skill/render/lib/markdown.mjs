@@ -44,6 +44,17 @@ export const localOpener = (local) => (local
   : '');
 
 /**
+ * A path the forge cannot open (new, or absent at the link commit) with its marker: a link to the reader's local copy
+ * when there is one (`title` defaults to its absolute path and lines), else the path as text, the marker inside.
+ * @param {{ href: string, title: string } | undefined} local
+ */
+export function localPath(local, cls, inner, marker, title = local?.title) {
+  return local
+    ? `<a class="${cls}" href="${escapeHtml(local.href)}" title="${escapeHtml(title)}">${inner}</a>${marker}`
+    : `<span class="${cls}"${title ? ` title="${escapeHtml(title)}"` : ''}>${inner}${marker}</span>`;
+}
+
+/**
  * A path that resolves in a --repo, as its link (to the forge, or else the local file with its absolute path as the
  * title), then the local opener and the `local differs` marker it has.
  * @param {{ href: string, title?: string, local?: { href: string, title: string }, differs?: boolean }} found
@@ -199,9 +210,9 @@ function renderCodeInline(tokens, idx, _opts, env) {
       result.warnings.forEach((w) => env.ctx.warn(w, where));
       return fileLink(result, `${FILE_ICON}<code>${text}</code>`);
     case 'local':
-      return `<span class="path path-local">${FILE_ICON}<code>${text}</code>${localOnly(env.ctx, result.rel)}</span>`;
+      return localPath(result.local, 'path path-local', `${FILE_ICON}<code>${text}</code>`, localOnly(env.ctx, result.rel));
     case 'new':
-      return `<span class="path path-new">${FILE_ICON}<code>${text}</code>${env.inComponent ? '' : '<span class="chip chip-new">new file</span>'}</span>`;
+      return localPath(result.local, 'path path-new', `${FILE_ICON}<code>${text}</code>`, env.inComponent ? '' : '<span class="chip chip-new">new file</span>');
     case 'missing': {
       const rel = pathOfSpan(tok.content);
       const beside = env.ctx.ledgerFile?.(rel);
@@ -403,7 +414,7 @@ function citation({ span, rel, start, end }, env, where) {
       found.warnings.forEach((w) => env.ctx.warn(w, where));
       return fileLink(found, shown, { cls: 'path cite' });
     case 'local':
-      return `<span class="path cite path-local">${shown}${localOnly(env.ctx, found.rel)}</span>`;
+      return localPath(found.local, 'path cite path-local', shown, localOnly(env.ctx, found.rel));
     case 'missing':
       found.warnings.forEach((w) => env.ctx.warn(w, where, true));
       return `<span class="path cite path-nolink">${shown}</span>`;

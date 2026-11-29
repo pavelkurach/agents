@@ -54,21 +54,13 @@ test('a line range on Bitbucket uses the #lines-2:3 form', async () => {
   assert.ok(html.includes(`https://bitbucket.org/t/app/src/${sha}/src/a.rs#lines-2:3"`));
 });
 
-test('a path absent at the link sha is marked local only and not linked', async () => {
-  const root = tempRepo({ files: { 'src/a.rs': RS } });
-  const sha = headSha(root);
-  commit(root, { 'src/b.rs': RS });
-  const { html } = await render('# T\n\nSee `src/b.rs`.\n', { roots: [root], link: github(sha) });
-  assert.match(html, /<span class="path path-local"><svg[^]*?<code>src\/<wbr>b\.rs<\/code><span class="chip chip-local">local only<\/span><\/span>/);
-});
-
 test('a snippet located in a file absent at the link sha opens the evidence entry citing it from its local only marker', async () => {
   const root = tempRepo({ files: { 'src/a.rs': RS } });
   const sha = headSha(root);
   commit(root, { 'src/b.rs': RS });
   const evidence = { name: 'log.md', ...parseEvidence('## Evidence\nE2 via:read `src/b.rs` — defines check\n', 'log.md') };
   const { html } = await render('# T\n\n```rust src/b.rs:1-1\npub struct Format {}\n```\n', { roots: [root], link: github(sha), evidence });
-  assert.match(html, /<span class="path cite path-local"><svg[^>]*><path[^>]*\/><\/svg><code>src\/<wbr>b\.rs:1-1<\/code><a class="chip chip-local" href="#ev-E2">local only<\/a><\/span>/);
+  assert.match(html, /<a class="path cite path-local" href="file:[^"]*\/src\/b\.rs" title="[^"]*:L1"><svg[^>]*><path[^>]*\/><\/svg><code>src\/<wbr>b\.rs:1-1<\/code><\/a><a class="chip chip-local" href="#ev-E2">local only<\/a>/);
 });
 
 test('a path whose working tree differs from the link sha links with a local differs marker', async () => {

@@ -6,9 +6,9 @@ import { escapeHtml } from './escape.mjs';
 import { FIGURE_DEFS } from './figure.mjs';
 import { FONT_CSS } from './fonts.mjs';
 import { orderSections, parseLook } from './look.mjs';
-import { createMarkdown, fenceLang, FILE_ICON, fileLink, localOnly, plainText, jsonText } from './markdown.mjs';
+import { createMarkdown, fenceLang, FILE_ICON, fileLink, localOnly, localPath, plainText, jsonText } from './markdown.mjs';
 import { prepareHighlighter } from './highlight.mjs';
-import { addedPathsOf, classifySpan, pathOfSpan, resolveSpan } from './paths.mjs';
+import { addedLocal, addedPathsOf, classifySpan, pathOfSpan, resolveSpan } from './paths.mjs';
 import { commentLabels, digestOf, foldTails, glossaries, labelParagraphs, snippetNotes, shortColumns } from './blocks.mjs';
 import { glossaryTerms, markTokens, termIn, termPattern } from './marks.mjs';
 import { aliasHeadingIds, anchorFigures, definedIds, definedPattern } from './refs.mjs';
@@ -95,18 +95,18 @@ function componentIo(md, ctx, line) {
       ? ctx.highlighter.highlight(text, 'json').replace('<pre class="shiki', `<pre class="${cls} shiki`)
       : `<pre class="${cls}"><code>${escapeHtml(text)}</code></pre>`),
     fact: ctx.fact,
-    // A tree row shows the file's name and links it like a code span; an added file has nothing to link to yet.
+    // A tree row shows the file's name and links it like a code span; an added file links the reader's local copy, if any.
     // A tree's root is often the repository's own name, so a file not found under it is looked up without it.
     file: (full, status, label, inRoot) => {
       const shown = `${FILE_ICON}<code>${escapeHtml(label)}</code>`;
-      if (status === 'added') return `<span class="path path-new" title="${escapeHtml(full)}">${shown}</span>`;
+      if (status === 'added') return localPath(addedLocal(full, ctx) ?? (inRoot && addedLocal(inRoot, ctx)), 'path path-new', shown, '', full);
       const underRoot = classifySpan(full, ctx);
       const found = underRoot.kind === 'missing' && inRoot ? classifySpan(inRoot, ctx) : underRoot;
       if (found.kind === 'file') {
         found.warnings.forEach(warnAt);
         return fileLink(found, shown, { title: full });
       }
-      if (found.kind === 'local') return `<span class="path path-local" title="${escapeHtml(full)}">${shown}${localOnly(ctx, found.rel)}</span>`;
+      if (found.kind === 'local') return localPath(found.local, 'path path-local', shown, localOnly(ctx, found.rel), full);
       if (found.kind === 'missing' && ctx.repos.length) warnAt(`tree path not found in any --repo: ${full}`);
       return `<span class="path path-nolink" title="${escapeHtml(full)}">${shown}</span>`;
     },

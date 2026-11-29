@@ -65,7 +65,7 @@ with no entry warns. A log without an `Evidence` heading fails the render.
 GitLab `#L245-260`, Bitbucket `#lines-245:260`). A module path `rules::for_languages` links like
 `src/rules.rs::for_languages` when the evidence cites that symbol or the repo has one file named after the module.
 `--link <web-url>@<sha>` points every link of the primary repo at that forge commit instead; then a file absent at
-the sha is `local only` (plain, marked, and opening the evidence entry citing it when there is one), and a file
+the sha is `local only` (marked, the marker opening the evidence entry citing it when there is one), and a file
 whose working tree differs from the sha — or a symbol defined only in the working tree — is linked and marked
 `local differs`. Without `--repo`, `--link` links path-shaped spans unverified.
 
@@ -73,8 +73,10 @@ whose working tree differs from the sha — or a symbol defined only in the work
 or diff location — also gets a folder icon after its forge link (`open local file`), a `file://` link to the same
 file in the reader's checkout with its absolute path and lines as its tooltip (`file://` opens no line). The checkout
 is `--local-root <path>` for the primary repo, `--local-root <alias>=<path>` for an aliased one, else the repo root;
-a file missing there gets no icon and no warning. A repo without a forge remote, or a file not committed at HEAD,
-links the local file itself, tooltip the same.
+a file missing there gets no icon and no warning. Where the forge has no copy — a repo without a forge remote, a file
+not committed at HEAD, a `local only` file, or a new file of the plan (`added` in Changes or in a tree) — the path
+itself links the local file, tooltip the same, keeping its `local only` or `new file` marker; with no local copy
+either it stays text.
 
 **Snippets.** A fence whose first word after the language is a path with lines, ```` ```rust src/rules.rs:240-260
 E7 ````, numbers its lines from 240 and cites the path as a link to those lines; the words after it are the caption

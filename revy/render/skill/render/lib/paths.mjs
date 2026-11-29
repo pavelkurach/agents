@@ -56,9 +56,11 @@ function locate(repos, parsed) {
  * whose working tree differs from it is a link with `differs`.
  * @typedef {{ remote: {kind:string, host:string, project:string}, ref: string }} LinkBase
  * @returns {{kind:'code'} | {kind:'file', href:string, cite?: string, warnings:string[], differs?: boolean, title?: string,
- *   local?: LocalLink} | {kind:'new'} | {kind:'missing', warnings:string[]} | {kind:'local', rel: string}}
+ *   local?: LocalLink} | {kind:'new', local?: LocalLink} | {kind:'missing', warnings:string[]}
+ *   | {kind:'local', rel: string, local?: LocalLink}}
  *   `cite` is the repository file and lines the link opens (`src/a.rs:L3`); `local` the same file in the reader's
- *   checkout, beside a forge link; `title` the absolute path and lines when the link itself is a local file.
+ *   checkout (beside a forge link, or the only link a new or local-only file has); `title` the absolute path and lines
+ *   when the link itself is a local file.
  */
 export function classifySpan(span, { repos, addedPaths, link: base }) {
   const parsed = parseSpan(span, repos.filter((r) => !r.primary).map((r) => r.alias));
@@ -66,7 +68,7 @@ export function classifySpan(span, { repos, addedPaths, link: base }) {
   const found = locate(repos, parsed);
   if (!found) {
     if (!isPathShaped(parsed.rel)) return { kind: 'code' };
-    if (addedPaths.some((a) => sameFile(a, parsed.rel))) return { kind: 'new' };
+    if (addedPaths.some((a) => sameFile(a, parsed.rel))) return { kind: 'new', local: localOfSpan(repos, parsed) };
     // With no --repo there is nothing to verify against, so a link base is trusted as given.
     if (base && !repos.length && parsed.rel.includes('/')) {
       return { kind: 'file', href: blobUrl(base.remote, base.ref, parsed.rel, parsed.lines), warnings: [] };
@@ -78,6 +80,18 @@ export function classifySpan(span, { repos, addedPaths, link: base }) {
   }
   if (base && found.repo.primary) return linkAtBase(found, parsed, span, base);
   return { kind: 'file', ...link(found, parsed, span) };
+}
+
+/** The file a parsed span names in its repo's local root, which a file the repo lacks (a new one) may still be in. */
+function localOfSpan(repos, parsed) {
+  const repo = parsed.alias ? repos.find((r) => r.alias === parsed.alias) : repos.find((r) => r.primary);
+  return repo && localLink(repo, parsed.rel, parsed.lines);
+}
+
+/** The local link of a path a tree lists as added, which no repository has yet; undefined when no checkout has it. */
+export function addedLocal(span, { repos }) {
+  const parsed = parseSpan(span, repos.filter((r) => !r.primary).map((r) => r.alias));
+  return parsed && localOfSpan(repos, parsed);
 }
 
 /** The line a span points at: its symbol's definition in `source`, else its written lines. */
@@ -110,7 +124,7 @@ function localLink(repo, rel, anchor) {
 function linkAtBase({ repo, rel }, parsed, span, base) {
   const g = repo.git;
   const relToTop = g ? path.relative(realpathSync(g.top), realpathSync(path.join(repo.root, rel))).split(path.sep).join('/') : rel;
-  if (g && !g.hasAt(base.ref, relToTop)) return { kind: 'local', rel };
+  if (g && !g.hasAt(base.ref, relToTop)) return { kind: 'local', rel, local: localLink(repo, rel, parsed.lines) };
   // A symbol defined only in the working tree is not at the link commit: the file is linked, and marked as differing.
   const onlyLocal = Boolean(g && parsed.symbol && !symbolLineIn(rel, g.readAt(base.ref, relToTop), parsed.symbol)
     && symbolLineIn(rel, repo.read(rel), parsed.symbol));
