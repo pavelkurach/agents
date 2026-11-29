@@ -100,7 +100,7 @@ The PR body is a run of marked **sections**, in this order, each between `<!-- r
 | `stacks-on` | the base's PR URL and "merge that one first"; empty on the default branch | step 3, § Restack |
 | `description` | the open blocking items, when any; the spec; `summary.md` verbatim | step 3; its shas, § Restack |
 | `changes` | one entry per comment round: what changed and why, the review's verdict, open blocking items | § Changes |
-| `verified` | the as-a-user results and the head they ran on | § Verify as a user; any push marks it stale |
+| `verified` | the as-a-user results and the head they ran on | § Verify as a user; every push, per its Freshness |
 
 A writer reads the current body, replaces only its own section, adding it in order when absent, and writes the whole
 body back.
@@ -134,8 +134,8 @@ When the invoker brings change comments on the open PR:
    stating the reasoning and the trade-off.
 2. When it committed, step 2, with target `<head>..HEAD`.
 3. A fresh PR opener, given the comments and step 2's verdict line and open blocking items, pushes, so the same PR
-   updates, rewrites the PR title per step 3's item 3, appends this round to the `changes` section, marks
-   `verified` stale (§ Verify as a user), and returns the new head sha.
+   updates, rewrites the PR title per step 3's item 3, appends this round to the `changes` section, updates
+   `verified` per Freshness (§ Verify as a user), and returns the new head sha.
 
 **Done:** every comment is applied or returned to the invoker, the PR's head is the head `state.md` records, and
 the invoker has the Return.
@@ -150,32 +150,34 @@ holds it; where the run stands decides where it goes:
 - otherwise: here, at once; before the PR opens, without the push and the retarget. A question still open stays
   open, its answer applied at the new head; one from a superseded restack is withdrawn, so tell the invoker.
 
-1. Dispatch a fresh restacker, strong model, in the recorded worktree. When a rebase is in progress (a superseded
-   one), it aborts it first; the base commit `state.md` records is still the old one. It takes the freshly fetched
-   `origin/<new base>` as the new base commit and rebases the slice's own commits (`<old base commit>..HEAD`) onto
-   it. It resolves each conflict keeping both sides' intent, and where the intent is unclear returns a question
-   with the rebase left in progress. It reaches **green** as in step 1. When it resolved conflicts or changed code,
-   it builds the **restack baseline**, the rebase with no conflict resolved, as a commit on the new base commit
-   whose tree is the three-way merge of `<old head>` into `<new base commit>` from `<old base commit>`, conflict
-   markers left in; a merge that reports conflicts still yields that tree, which is the point. With a PR open, it
-   force-pushes `<slug>` with a lease on the exact last-pushed sha, `--force-with-lease=<slug>:<head>`, since a
-   plain lease once overwrote a foreign commit: the one force-push allowed, because the branch is this run's own
-   draft; a rejected push means someone else pushed to the branch, and comes back as a question. When the new base
-   is the default branch, it retargets the PR to it. It returns the new base commit, the new head sha, the restack
-   baseline or `none`, and each test command with its result.
-2. With a restack baseline, step 2, with target `<restack baseline>..HEAD`: that diff holds only the conflict
-   resolutions and the code changed to reach green, so the code reviewed before the restack is not reviewed again,
-   while impact is still traced repo-wide.
+1. Dispatch a fresh restacker, strong model, in the recorded worktree, with the verify results `state.md` records.
+   When a rebase is in progress (a superseded one), it aborts it first; the base commit `state.md` records is still
+   the old one. It takes the freshly fetched `origin/<new base>` as the new base commit and rebases the slice's own
+   commits (`<old base commit>..HEAD`) onto it. It resolves each conflict keeping both sides' intent, and where the
+   intent is unclear returns a question with the rebase left in progress. It reaches **green** as in step 1. When
+   it resolved conflicts or changed code, it builds the **restack baseline**, the rebase with no conflict resolved,
+   as a commit on the new base commit whose tree is the three-way merge of `<old head>` into `<new base commit>`
+   from `<old base commit>`, conflict markers left in; a merge that reports conflicts still yields that tree, which
+   is the point. With a PR open, it force-pushes `<slug>` with a lease on the exact last-pushed sha,
+   `--force-with-lease=<slug>:<head>`, since a plain lease once overwrote a foreign commit: the one force-push
+   allowed, because the branch is this run's own draft; a rejected push means someone else pushed to the branch,
+   and comes back as a question. When the new base is the default branch, it retargets the PR to it. It returns the
+   new base commit, the new head sha, the restack baseline or `none`, each test command with its result, whether
+   the slice's **patch** (Freshness) kept its identity, and, when it did, each recorded as-a-user check whose
+   exercised code the base move changed.
+2. With a restack baseline and a changed patch, step 2, with target `<restack baseline>..HEAD`: that diff holds
+   only the conflict resolutions and the code changed to reach green, so the code reviewed before the restack is
+   not reviewed again, while impact is still traced repo-wide.
 3. With a PR open, a fresh PR opener pushes when step 2 committed, so the fix rounds' commits reach the
    PR, and updates the body in one write: it empties `stacks-on` on the default branch; in `description`, the old
    base commit and head become the new ones, and each sha of a commit in `<old base commit>..<old head>` becomes
-   its rebased counterpart's, matched by subject, or gets `(before restack)` when none matches; it marks
-   `verified` stale (§ Verify as a user). It returns the new head sha.
+   its rebased counterpart's, matched by subject, or gets `(before restack)` when none matches; it updates
+   `verified` per Freshness (§ Verify as a user), from the restacker's return. It returns the new head sha.
 4. Record the new base, base commit and head in `state.md`.
 
 **Done:** `state.md` records the new base, base commit and head; with a PR open, the PR is on the new base at that
-head, its `description` names only current shas or marked ones, and its `verified` is stale or absent; and the
-invoker has the Return.
+head, its `description` names only current shas or marked ones, and its `verified` is carried, stale or absent
+per Freshness; and the invoker has the Return.
 
 ## Verify as a user
 
@@ -187,19 +189,49 @@ what a user sees: command output, responses, screenshots.
 When the invoker says the PR is fully ready — implemented, reviewed, opened, every change and restack done:
 1. Dispatch a fresh verifier, strong model, in the recorded worktree, with this section, the spec input and the PR
    URL. Its checks are the as-a-user checks of its criteria (step 1) and the sandbox they need, from the plan; for
-   a spec file, ones it derives from its criteria. It sets up that sandbox locally, its own way, from what the repo
-   offers — seed data, fixtures, a local stack — and touches only that sandbox. It runs each check and records
-   `pass` or `fail` with its evidence and how to reproduce it. It lists each check it cannot reach locally (it
-   needs staging, real credentials, a device) with the setup it proposes. It stops what it started, writes the
-   results and the head they ran on as the PR body's `verified` section (step 3), pushes nothing, and returns them.
-2. A `fail` goes to the invoker, whose fix comes back through § Changes.
+   a spec file, ones it derives from its criteria. It sets up that sandbox locally and touches only it, starting
+   from the plan's sandbox fields where given — launch command and ready signal, health check, how to drive each
+   criterion, side effects, evidence location, teardown — else from a repo-local verification recipe, else its own
+   way from what the repo offers: seed data, fixtures, a local stack. It runs each check on the base commit, in a
+   worktree of its own, and on the head, twice on each, resetting the sandbox before every run, and records per
+   check its evidence, how to reproduce it, and one result:
+   - `pass`: it failed on the base and passed on the head, both runs each, so the change is what made it pass;
+   - `fail`: it failed on the head, both runs;
+   - `inconclusive`: any other outcome — it passed on the base, two runs disagreed, or a build, setup or piece of
+     evidence was missing — naming which.
 
-**Freshness**: results hold only for the head they ran on. Every push that moves the head of a PR whose body has a
-`verified` section opens that section with `stale: ran on <sha>; the head is now <sha>`, in the same body write,
-and `state.md` marks the results stale; the next Return says so.
+   It lists each check it cannot reach locally (it needs staging, real credentials, a device) with the setup it
+   proposes. It writes the results and the head they ran on as the PR body's `verified` section (step 3), pushes
+   nothing, and returns them, with its recipe addition or `none`.
+2. A `fail` goes to the invoker, whose fix comes back through § Changes. An `inconclusive` is not a pass: it goes
+   to the invoker with its evidence, and its check holds the PR unverified until the invoker decides — a rewritten
+   check, the missing piece supplied, or the result accepted as it stands.
 
-**Done:** the PR body's `verified` section holds every check's result for the current head, `state.md`
-records them, and the invoker has them.
+**Proof standards**, the verifier's:
+- Drive the interface a user touches, and create the state under test through it; inspect state only to confirm
+  what the interface showed.
+- Record each action with its side effects — a file written, a row inserted, a message sent — beside what is
+  visible.
+- A dry-run or test mode skips only what you observed it skip (files, network, refs); its name proves nothing.
+- Before driving, run a read-only health check: the instance is this run's, it serves the commit under test, and
+  its port and credentials are this run's. Repeat it after a failed drive.
+- Stop only what this run started, by its own handle. Teardown removes instances and scratch state and keeps the
+  evidence.
+- A stand-in for the real target (an emulator, a local stub) lists each setup step it faked; those steps stay
+  unverified, and the result names them.
+- Read the repo-local verification recipe first, when there is one, and return what this run proved and it lacks
+  as a **recipe addition**, for the invoker to send through § Changes.
+
+**Freshness**: a verify or review result covers a **patch**, the slice's own change `<base commit>..<head>`, not a
+head. A restack whose patch keeps its identity carries both: step 2 does not run, and `verified` opens with
+`carried: patch unchanged, ran on <sha>`, the checks the base move affects marked stale and a stale result kept
+stale. Every other push that moves the head of a PR whose body has a `verified` section opens that section with
+`stale: ran on <sha>; the head is now <sha>`. The writer of that push updates `verified` in the same body write,
+`state.md` marks the stale results, and the next Return says so. The next run of this section runs only the stale
+checks.
+
+**Done:** the PR body's `verified` section holds every check's result for the current patch, each `inconclusive`
+with its evidence, `state.md` records them, and the invoker has them.
 
 ## Return
 

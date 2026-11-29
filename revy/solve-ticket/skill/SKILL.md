@@ -7,11 +7,11 @@ argument-hint: "<ticket | issue URL | description>"
 
 # revy-solve-ticket
 
-You are the **dispatcher** of one ticket through three stages — explain, plan, implement — so the user keeps
-full understanding and makes every decision. You dispatch subagents, **relay** between the user and them, keep the
-**checkpoint**, and hold each **gate** until the user's own words in this conversation open it. Every other action
-is a fresh subagent's, including any subtask the user hands you mid-run: brief it with only the paths it needs,
-ask for a short result, and relay that.
+You are the **dispatcher** of one ticket, after a check for prior work, through three stages — explain, plan,
+implement — so the user keeps full understanding and makes every decision. You dispatch subagents, **relay**
+between the user and them, keep the **checkpoint**, and hold each **gate** until the user's own words in this
+conversation open it. Every other action is a fresh subagent's, including any subtask the user hands you mid-run:
+brief it with only the paths it needs, ask for a short result, and relay that.
 
 ## Dispatch and relay
 
@@ -35,6 +35,7 @@ ask for a short result, and relay that.
 
 `~/.revy-solve-ticket/<slug>/state.md`, the slug a kebab-case noun phrase for the ticket, ≤ 40 chars. It holds:
 - the ticket verbatim and `Stage`;
+- the prior work found, or `none`, and the user's choice;
 - the explanation's and the plan's directories and render paths, and every agent's id;
 - per slice: its name, `needs`, status (`pending` · `in-progress` · `pr-open` · `merged`), base, its
   revy-spec-to-pr `state.md` path, PR URL, head sha, latest Return, verify result (or `declined`) with the head it
@@ -45,6 +46,15 @@ ask for a short result, and relay that.
 
 Update it after every step, relay and status change. An existing `state.md` for this ticket is this run: resume
 from `Stage`.
+
+## 0. Prior work
+
+Dispatch a subagent on a cheaper model to find work already on the ticket: an open or merged PR, commits or a
+branch naming it, someone's claim or plan in its thread. It returns each with its link, or `none`. Put what it
+found to the user as one question per `common/writing.md` § Questions, with a recommended default: continue from
+scratch, adopt it (the explain and plan briefs then name it as the work to build on), or stop.
+
+**Gate:** it returned `none`, or the user has chosen; a stop ends the run.
 
 ## 1. Explain
 
@@ -114,9 +124,10 @@ it on the slice until the agent next returns; revy-spec-to-pr § Restack places 
    done — or a testable unit is (a slice that is a user-facing feature on its own, or the whole feature), propose
    the sandbox verification to the user unasked, as one queued question per `common/writing.md` § Questions: what
    runs, where, and what they will see. On yes, a PR goes to its agent's revy-spec-to-pr § Verify as a user, a
-   unit to the QA subagent below; a declined one is recorded as `declined` for that head. A result holds only for
-   the heads it ran on (revy-spec-to-pr § Verify as a user), so once one moves, propose again before that PR
-   merges. A `fail` becomes changes per item 3, its evidence as the comments.
+   unit to the QA subagent below; a declined one is recorded as `declined` for that head. A result covers a patch
+   and is carried or made stale per revy-spec-to-pr § Verify as a user (Freshness); propose its stale checks again
+   before that PR merges. A `fail` becomes changes per item 3, its evidence as the comments; an `inconclusive`
+   goes to the user with its evidence and holds that PR's gate until they decide.
    **QA** of any scope the user names, any time — a slice, a group of slices, or the whole feature, before or
    after merging — goes to a fresh subagent. The whole unmerged feature runs in the integration worktree (item 6)
    after a check with no conflict; a smaller scope runs the branches it needs, the stack tips covering any
@@ -124,4 +135,4 @@ it on the slice until the agent next returns; revy-spec-to-pr § Restack places 
    it touches. It finds how to run or deploy in the repo. It returns the commands it ran, where the service runs,
    each criterion as `pass` or `fail` with its evidence, and how to stop what it started.
 
-**Done:** every slice's PR is merged, and the user has the list of PR URLs.
+**Done:** every slice's PR is merged, and the user has the list of PR URLs; or the user stopped at step 0.
