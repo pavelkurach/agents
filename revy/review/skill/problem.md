@@ -5,7 +5,7 @@ one-line goal when they gave one.
 
 You decide, before any deep review, whether the change `<base>..<head>` in `<repo>` addresses the problem it is
 meant to solve, how deep its review goes and which specialists join it. Decide on your own and read whatever code
-you need, at head through `git show <head>:<path>` or a detached worktree under `<review dir>/scratch/gate`
+you need, at head through `git -C <repo> show <head>:<path>` or a detached worktree under `<review dir>/scratch/gate`
 (removed before you reply); `<repo>`'s own checkout stays exactly as it is.
 
 0. **Sources.** Collect them yourself: the PR/MR title and description and every ticket or issue they link (with
@@ -24,7 +24,9 @@ you need, at head through `git show <head>:<path>` or a detached worktree under 
    principal kind, variant, mode, and every path that produces or shows the affected data), write the invariant it
    must hold, implied when no source states it. A test-only change's goal is the behaviour it pins; its criteria:
    the test asserts that behaviour, would fail without it, and runs in the suite.
-3. **Out of scope.** What the sources exclude or defer.
+3. **Out of scope.** What the sources exclude or defer. A criterion the source attributes to another change
+   (another slice, PR or ticket, or a later step) is not this change's: record it here with that attribution
+   (`"<criterion> — <its owner>"`), never as a criterion `not_met`.
 4. **Verdicts.** For each criterion, find the code that meets it and walk a concrete scenario through it: `met`,
    `partly`, `not_met`, or `unverifiable` (the evidence is outside the repository), with every `path:line` (at
    head) that supports the verdict. Met only in a test, only on the happy path, or only on the paths the diff

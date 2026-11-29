@@ -55,8 +55,8 @@ every probe you run. Fall back to reading source and grep only where it lists no
 
 ## Context: learn why the code is the way it is
 - `problem.json` carries the ticket; open a linked thread only when a finding turns on it.
-- `git log -p` and `git blame` the functions and lines the diff touches: earlier fixes and their messages are
-  constraints the change must keep.
+- `git -C <repo> log -p <head> -- <path>` and `git -C <repo> blame <head> -- <path>` the functions and lines the
+  diff touches: earlier fixes and their messages are constraints the change must keep.
 - Read the comments, TODOs and docstrings in and around the touched code at base: one that warns against what the
   change now does, or states an assumption it breaks, is a constraint it must answer; one the change makes false, a
   TODO it resolves included, is a finding.
@@ -123,8 +123,10 @@ here (missing toolchain or service, build too slow), record `why_not_run`: the r
 unit is `suspect` with that cell as the claim. Work offline.
 
 Run every probe in your workspace: set it up and tear it down per `capabilities.md` `workspace`, proofs-branch
-variant. A finding whose claim rests on runtime behaviour the code alone does not show (the kind an author
-disputes) gets a `proof`: its probe test, committed there. Every other finding stands on its quote and `breaks`.
+variant. Probe files, scripts and their output live under your own `<review dir>/scratch/<n>/`, with `TMPDIR`
+pointed there; never in `/tmp`, `<repo>`'s checkout or anywhere else. A finding whose claim rests on runtime
+behaviour the code alone does not show (the kind an author disputes) gets a `proof`: its probe test, committed on
+your proofs branch. Every other finding stands on its quote and `breaks`.
 
 ## Rules floor
 Your index in `rules.txt`: a lens reviewer's is everything before its first `Specialist:` line; a specialist's is

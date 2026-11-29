@@ -21,6 +21,8 @@ revy-review rules     # validate the rules and specialists, print the rules inde
 revy-review check     # validate every file in a review directory and the accounting across them
 revy-review sync      # render report.md from a clean review, or read back your edits; prints the verdict and summary
 revy-review comments  # print the post-ready comments from report.md
+revy-review next <round commit> --depth <full|focused|light> --why "<why>"
+                      # from a round's directory: create the next fix round's directory, print its path
 ```
 
 Reviews live under `~/.revy/reviews/` ([spec.md](spec.md) § Review directory); `report.md` in a review's directory

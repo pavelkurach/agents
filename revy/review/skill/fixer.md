@@ -27,20 +27,20 @@ committing, confirm `git -C <repo> rev-parse <branch>` is your commit. Work on y
 
    Choose each fix on its merits, never to steer the next round.
 2. **Test first**, per behavioural defect: bring its proof test onto the branch
-   (`git cherry-pick --no-commit <proof.commit>`). When it does not apply (a conflict, or a file a later round moved
-   or deleted), `git reset --merge` and port the test by hand into the current test layout; only a test that cannot
-   be ported lists its finding (`proof conflicts`). Fit it to the repo's test layout, conventions and harness
-   (`capabilities.md` `test harness`), leaking no state between tests (patches scoped, fixtures cleaned, no shared
-   database). A defect without proof gets a new test where the code can run here. When the `cause` has
-   sibling sites in scope, the test also drives the sibling that differs most from the reported site. Run it: it
-   fails for the defect's reason (a test that fails for another reason is fixed first). A test that ran but cannot
-   be made to fail at head leaves its defect unfixed: not reproduced. A defect whose code cannot run here is fixed
-   by reading: fixed, not reproducible here. Suggestions and design findings get no test.
+   (`git -C <repo> cherry-pick --no-commit <proof.commit>`). When it does not apply (a conflict, or a file a later
+   round moved or deleted), `git -C <repo> reset --merge` and port the test by hand into the current test layout;
+   only a test that cannot be ported lists its finding (`proof conflicts`). Fit it to the repo's test layout,
+   conventions and harness (`capabilities.md` `test harness`), leaking no state between tests (patches scoped,
+   fixtures cleaned, no shared database). A defect without proof gets a new test where the code can run here. When
+   the `cause` has sibling sites in scope, the test also drives the sibling that differs most from the reported site.
+   Run it: it fails for the defect's reason (a test that fails for another reason is fixed first). A test that ran
+   but cannot be made to fail at head leaves its defect unfixed: not reproduced. A defect whose code cannot run here
+   is fixed by reading: fixed, not reproducible here. Suggestions and design findings get no test.
 3. **Fix** the `cause` at every sibling site in scope, not only the reported line: the deepest fix the evidence
    supports. A sibling out of scope (identical at base, no criterion) is listed with the cause. Rerun: each new
    test passes and the existing suite stays green.
-4. **Commit** once, tests and fixes together, staging exactly the files you edited (`git add <paths>`), so build
-   output and caches stay out; the owner's uncommitted work stays uncommitted. The message: an imperative,
+4. **Commit** once, tests and fixes together, staging exactly the files you edited (`git -C <repo> add <paths>`), so
+   build output and caches stay out; the owner's uncommitted work stays uncommitted. The message: an imperative,
    standalone subject (no type prefix needed), then a body on the problem, the approach and any shortcomings.
    Nothing fixed: no commit. Never push.
 5. **Suite.** At the commit, run the full suite of every package the fix touched and write it to the output path in

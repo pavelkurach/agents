@@ -10,7 +10,7 @@ use crate::check::{self, ReviewDir};
 use crate::diff::Change;
 use crate::git::{self, ShellError};
 use crate::investigations::{self, Investigations, Shard};
-use crate::model::{Diagnostic, State, parse_json};
+use crate::model::{Depth, Diagnostic, State, parse_json};
 use crate::proof;
 use crate::report;
 use crate::rules::{self, RuleSet};
@@ -80,6 +80,12 @@ pub fn sync(dir: &Path) -> ExitCode {
 /// Prints the post-ready comments from report.md.
 pub fn comments(dir: &Path) -> ExitCode {
     finish(run_comments(dir))
+}
+
+/// Creates the next fix round's review directory beside this round's, for the fix range
+/// `<head>..<fixes>`, and prints its path.
+pub fn next(dir: &Path, fixes: &str, depth: Depth) -> ExitCode {
+    finish(run_next(dir, fixes, depth))
 }
 
 /// Unwraps a parse or check result, or returns the command's failing outcome.
@@ -363,6 +369,76 @@ fn run_sync(dir: &Path) -> Result<Outcome, ShellError> {
         ),
         warnings: report::outside_diff(&report, &change),
         errors: Vec::new(),
+    })
+}
+
+/// This round's files the next round starts from, and the name each takes there.
+const CARRIED: [(&str, &str); 4] = [
+    ("capabilities.md", "capabilities.md"),
+    ("rules.txt", "rules.txt"),
+    ("problem.json", "problem.json"),
+    ("fix-suite.md", "baseline.md"),
+];
+
+fn run_next(dir: &Path, fixes: &str, depth: Depth) -> Result<Outcome, ShellError> {
+    let state = valid!(read_state(dir)?);
+    let missing: Vec<Diagnostic> = CARRIED
+        .iter()
+        .filter(|(from, _)| !dir.join(from).is_file())
+        .map(|(from, _)| {
+            Diagnostic::new(
+                *from,
+                "missing; the next round copies it from this round's directory",
+            )
+        })
+        .collect();
+    if !missing.is_empty() {
+        return Ok(Outcome::invalid(missing));
+    }
+    let repo = state.repo.as_path();
+    let fixes = git::commit(repo, fixes)?.ok_or_else(|| {
+        ShellError::Usage(format!(
+            "`{fixes}` is not a commit in {}; pass the sha on the fixer's `commit:` line",
+            repo.display()
+        ))
+    })?;
+    if fixes == state.head || !git::is_ancestor(repo, &state.head, &fixes)? {
+        return Err(ShellError::Usage(format!(
+            "commit {} does not descend from head {}: the next round reviews head..commit, so pass the \
+             fixer's commit on the reviewed branch",
+            fixes.as_str(),
+            state.head.as_str()
+        )));
+    }
+    let next = valid!(
+        state
+            .next(fixes, depth)
+            .map_err(|(field, message)| vec![Diagnostic::new(
+                format!("state.json: {field}"),
+                message
+            )])
+    );
+    let here = git::canonical(dir)?;
+    let target = here.with_file_name(next.dir_name());
+    if target.exists() {
+        return Err(ShellError::Usage(format!(
+            "{} already exists; resume that round instead",
+            target.display()
+        )));
+    }
+    git::create_dir(&target)?;
+    for (from, to) in CARRIED {
+        git::copy(&dir.join(from), &target.join(to))?;
+    }
+    let state_json = serde_json::to_string_pretty(&next).map_err(|error| {
+        ShellError::Usage(format!(
+            "cannot serialize the next round's state.json: {error}"
+        ))
+    })?;
+    git::write(&target.join("state.json"), &(state_json + "\n"))?;
+    Ok(Outcome {
+        stdout: format!("{}\n", target.display()),
+        ..Outcome::default()
     })
 }
 

@@ -4,8 +4,10 @@ Inputs: repo, base, head, the review directory, the part to run: `inventory`, `i
 owner approved) or `baseline`.
 
 You prepare the review of `<base>..<head>` in `<repo>` so that its subagents run with full capabilities and never
-collide. Work on your own judgement, without asking. Read the repo at head with `git show <head>:<path>`;
-`<repo>`'s own checkout stays exactly as it is.
+collide. Work on your own judgement, without asking. Read the repo at head with `git -C <repo> show <head>:<path>`;
+`<repo>`'s own checkout stays exactly as it is. Your own trial runs' files, scripts and output live under
+`<review dir>/scratch/setup/` (baseline: its workspace), with `TMPDIR` pointed there; never in `/tmp`, the checkout
+or anywhere else.
 
 ## Inventory
 1. **Capabilities**, by purpose rather than product:
