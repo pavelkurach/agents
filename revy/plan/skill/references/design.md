@@ -159,9 +159,11 @@ Each slice carries:
 
 Checks before the draft is done:
 - every `consumes` is `provides`d by a slice reachable through `needs`
-- every criterion is satisfied by exactly one slice
 - every user-visible criterion has an as-a-user check a person can run in a named sandbox
-- every changed file appears in some slice's files; slices sharing a file are ordered or re-cut
+- every changed file appears in some slice's files; an edit several slices need in one shared spot (a parser
+  table, a registry, a config map) belongs to one slice the others `need`; any other shared file is a `Risk:`
+  naming the slices and the spot, since a probe on prototypes does not predict the real merge
+- every criterion names its one owning slice; a slice's review checks only the criteria it owns
 - every `provides` is consumed by a later slice or is user-visible
 - no slice mixes a behavior change with a move, rename, or reformat of other code
 - every slice is within the size guide, or says why it cannot be cut smaller
